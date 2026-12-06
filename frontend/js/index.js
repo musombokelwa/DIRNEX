@@ -3,6 +3,23 @@
 
   var bootstrapPromise = window.DirnexApi ? window.DirnexApi.bootstrap() : null;
 
+  // Keep browser address bar clean (hide .html and /frontend/ when hosted over HTTP/HTTPS)
+  if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+    var curPath = window.location.pathname || "/";
+    var cleanPath = curPath;
+    if (cleanPath.indexOf("/frontend/") === 0) {
+      cleanPath = cleanPath.slice("/frontend".length) || "/";
+    }
+    if (cleanPath === "/index.html" || cleanPath === "/index") {
+      cleanPath = "/";
+    } else if (cleanPath.slice(-5).toLowerCase() === ".html") {
+      cleanPath = cleanPath.slice(0, -5) || "/";
+    }
+    if (cleanPath !== curPath && window.history && typeof window.history.replaceState === "function") {
+      window.history.replaceState(null, "", cleanPath + window.location.search + window.location.hash);
+    }
+  }
+
   function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -138,12 +155,19 @@
       var pathName = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
       var pageMap = {
         "": "home",
+        "index": "home",
         "index.html": "home",
+        "about": "about",
         "about.html": "about",
+        "services": "services",
         "services.html": "services",
+        "realisations": "realisations",
         "realisations.html": "realisations",
+        "methode": "methode",
         "methode.html": "methode",
+        "actualites": "actualites",
         "actualites.html": "actualites",
+        "contact": "contact",
         "contact.html": "contact"
       };
       var currentPageId = pageMap[pathName];

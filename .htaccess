@@ -1,0 +1,31 @@
+Options -Indexes
+RewriteEngine On
+
+# If someone visits /frontend/... directly, redirect cleanly to hide /frontend/ from the URL bar
+RewriteCond %{THE_REQUEST} \s/+frontend/([^\s?]*)\.html[\s?] [NC]
+RewriteRule ^ /%1 [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+frontend/?[\s?] [NC]
+RewriteRule ^ / [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+frontend/([^\s?]*)[\s?] [NC]
+RewriteRule ^ /%1 [R=301,L]
+
+# Never rewrite real files or directories outside frontend (except root index)
+RewriteCond %{REQUEST_URI} ^/api/ [NC]
+RewriteRule ^ - [L]
+
+# Root / -> silently serve frontend/index.html in the background
+RewriteRule ^$ frontend/index.html [L]
+
+# Clean URLs (/about, /services, /realisations, /methode, /actualites, /contact, /admin) -> frontend/*.html
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/frontend/$1.html -f
+RewriteRule ^([a-zA-Z0-9_-]+)/?$ frontend/$1.html [L]
+
+# Direct *.html or static assets inside frontend/ (css, js, THEMES, assets, manifest, sw.js, robots.txt, sitemap.xml)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/frontend/$1 -f
+RewriteRule ^(.+)$ frontend/$1 [L]

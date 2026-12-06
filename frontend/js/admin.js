@@ -1,6 +1,15 @@
 (function () {
   "use strict";
 
+  if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+    var curAdminPath = window.location.pathname || "/";
+    var cleanAdminPath = curAdminPath.indexOf("/frontend/") === 0 ? curAdminPath.slice("/frontend".length) : curAdminPath;
+    if (cleanAdminPath === "/admin.html") cleanAdminPath = "/admin";
+    if (cleanAdminPath !== curAdminPath && window.history && typeof window.history.replaceState === "function") {
+      window.history.replaceState(null, "", cleanAdminPath + window.location.search + window.location.hash);
+    }
+  }
+
   var currentView = "dashboard";
   var currentPeriod = "month";
   var currentCmsPage = "home";

@@ -96,17 +96,32 @@ class DirnexHandler(SimpleHTTPRequestHandler):
 
     def _serve_static(self):
         req_path = urlparse(self.path).path
-        if req_path == "/frontend" or req_path == "/frontend/":
-            req_path = "/index.html"
-            self.path = "/index.html"
-        elif req_path.startswith("/frontend/"):
-            req_path = req_path[len("/frontend"):]
-            self.path = req_path
+
+        # Hide /frontend/ from the browser address bar if accessed directly
+        if req_path == "/frontend" or req_path == "/frontend/" or req_path == "/frontend/index.html":
+            self.send_response(301)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
+        if req_path.startswith("/frontend/"):
+            clean_target = req_path[len("/frontend"):]
+            if clean_target.endswith(".html"):
+                clean_target = clean_target[:-5] or "/"
+            self.send_response(301)
+            self.send_header("Location", clean_target)
+            self.end_headers()
+            return
+
         if req_path == "/":
             self.path = "/index.html"
             req_path = "/index.html"
 
         fs_path = self.translate_path(req_path)
+        if not os.path.isfile(fs_path) and not os.path.isdir(fs_path) and "." not in os.path.basename(req_path):
+            clean_html = req_path.rstrip("/") + ".html"
+            candidate_html = self.translate_path(clean_html)
+            if os.path.isfile(candidate_html):
+                fs_path = candidate_html
         if os.path.isdir(fs_path):
             index_candidate = os.path.join(fs_path, "index.html")
             if os.path.isfile(index_candidate):
