@@ -251,7 +251,7 @@
           const pointsHtml = pts.length
             ? `<ul class="service-points">${pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
             : "";
-          const anchorId = (srv.category || "").toLowerCase().indexOf("informatique") !== -1 ? ' id="informatique"' : "";
+          const anchorId = ((srv.category || "").toLowerCase().indexOf("informatique") !== -1 || (srv.image || "").toLowerCase().indexOf("info.") !== -1) ? ' id="informatique"' : "";
           return `
           <article class="service-feature ${idx % 2 === 1 ? "reverse" : ""}"${anchorId}>
             <div class="service-media">
