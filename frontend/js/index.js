@@ -122,12 +122,16 @@
       // Hydrate home page dynamic previews from SQLite so admin updates reflect immediately
       var homeServicesGrid = document.getElementById("homeServicesGrid");
       if (homeServicesGrid && Array.isArray(data.services) && data.services.length) {
-        homeServicesGrid.innerHTML = data.services.slice(0, 4).map(function (srv) {
+        homeServicesGrid.innerHTML = data.services.map(function (srv) {
+          var extLink = srv.link_url
+            ? '<div style="margin-top:0.85rem;"><a href="' + esc(srv.link_url) + '" target="_blank" rel="noopener noreferrer" class="link-arrow">Visiter le site informatique <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>'
+            : "";
           return (
             '<article class="service-card">' +
             '<i class="fa-solid ' + esc(srv.icon || "fa-helmet-safety") + '" aria-hidden="true"></i>' +
             "<h3>" + esc(srv.title) + "</h3>" +
             "<p>" + esc(srv.description) + "</p>" +
+            extLink +
             "</article>"
           );
         }).join("");

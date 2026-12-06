@@ -155,6 +155,21 @@
               </ul>
             </div>
           </article>
+
+          <article class="service-feature">
+            <div class="service-media">
+              <img src="assets/images/1.jpg" alt="Solutions et Services Informatiques DIRNEX" loading="lazy" decoding="async">
+            </div>
+            <div class="service-copy">
+              <h3>Solutions &amp; Services Informatiques</h3>
+              <p>Développement web, applications métiers, systèmes connectés et solutions digitales sur mesure réalisés par Josué Mus.</p>
+              <ul class="service-points">
+                <li>Conception de sites web et plateformes métiers</li>
+                <li>Systèmes de gestion et automatisation sur mesure</li>
+                <li>Découvrir les réalisations informatiques : <a href="https://josue-mus.netlify.app/" target="_blank" rel="noopener noreferrer" class="link-arrow">josue-mus.netlify.app <i class="fa-solid fa-arrow-up-right-from-square"></i></a></li>
+              </ul>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -230,7 +245,10 @@
             <div class="service-copy">
               <h3><i class="fa-solid ${esc(srv.icon)}" aria-hidden="true"></i> ${esc(srv.title)}</h3>
               <p>${esc(srv.description)}</p>
-              <a href="contact.html#devis" class="link-arrow">Demander un devis <i class="fa-solid fa-arrow-right"></i></a>
+              <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
+                <a href="contact.html#devis" class="link-arrow">Demander un devis <i class="fa-solid fa-arrow-right"></i></a>
+                ${srv.link_url ? `<a href="${esc(srv.link_url)}" target="_blank" rel="noopener noreferrer" class="link-arrow">Visiter le site (${esc(srv.category)}) <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ""}
+              </div>
             </div>
           </article>
         `).join("");

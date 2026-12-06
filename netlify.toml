@@ -1,0 +1,64 @@
+[build]
+  publish = "frontend"
+
+# Proxy API et uploads vers le backend Render (remplacer l'URL par celle de votre service Render)
+[[redirects]]
+  from = "/api/*"
+  to = "https://dirnex-backend.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/assets/images/uploads/*"
+  to = "https://dirnex-backend.onrender.com/assets/images/uploads/:splat"
+  status = 200
+  force = true
+
+# Masquer /frontend/ dans la barre d'adresse si quelqu'un y accède directement
+[[redirects]]
+  from = "/frontend"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/frontend/*"
+  to = "/:splat"
+  status = 301
+  force = true
+
+# URLs propres sans .html en arrière-plan
+[[redirects]]
+  from = "/about"
+  to = "/about.html"
+  status = 200
+
+[[redirects]]
+  from = "/services"
+  to = "/services.html"
+  status = 200
+
+[[redirects]]
+  from = "/realisations"
+  to = "/realisations.html"
+  status = 200
+
+[[redirects]]
+  from = "/methode"
+  to = "/methode.html"
+  status = 200
+
+[[redirects]]
+  from = "/actualites"
+  to = "/actualites.html"
+  status = 200
+
+[[redirects]]
+  from = "/contact"
+  to = "/contact.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200

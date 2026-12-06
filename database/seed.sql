@@ -89,13 +89,14 @@ INSERT INTO pages (id, title, slug, status, updated_at) VALUES
   ('contact', 'Contact & Devis', 'contact.html', 'Publiée', '30 nov. 2026');
 
 DELETE FROM services;
-INSERT INTO services (id, title, icon, category, description, image, active) VALUES
-  ('srv-1', 'Construction de bâtiments', 'fa-building', 'Gros œuvre', 'Construction résidentielle et commerciale avec des standards de qualité, sécurité et performance.', 'assets/images/exteri.jpg', 1),
-  ('srv-2', 'Architecture & planification', 'fa-drafting-compass', 'Conception', 'Étude, conception et mise en cohérence des plans pour des projets optimisés et réalisables.', 'assets/images/1.jpg', 1),
-  ('srv-3', 'Génie civil', 'fa-hard-hat', 'Structures', 'Travaux de fondations, structures et infrastructures avec contrôle rigoureux de la qualité.', 'assets/images/2.jpg', 1),
-  ('srv-4', 'Rénovation & finitions', 'fa-paint-roller', 'Finitions', 'Modernisation et mise à niveau des espaces pour améliorer le confort, l’esthétique et la valeur.', 'assets/images/finition.jpg', 1),
-  ('srv-5', 'Électricité', 'fa-bolt', 'Technique', 'Installation, mise aux normes et maintenance des circuits électriques pour un usage performant et sûr.', 'assets/images/electricite.jpg', 1),
-  ('srv-6', 'Plomberie', 'fa-faucet', 'Technique', 'Installation et entretien des réseaux d’eau, de drainage et de chauffage pour un confort durable.', 'assets/images/plomberie.jpg', 1);
+INSERT INTO services (id, title, icon, category, description, image, active, link_url) VALUES
+  ('srv-1', 'Construction de bâtiments', 'fa-building', 'Gros œuvre', 'Construction résidentielle et commerciale avec des standards de qualité, sécurité et performance.', 'assets/images/exteri.jpg', 1, ''),
+  ('srv-2', 'Architecture & planification', 'fa-drafting-compass', 'Conception', 'Étude, conception et mise en cohérence des plans pour des projets optimisés et réalisables.', 'assets/images/1.jpg', 1, ''),
+  ('srv-3', 'Génie civil', 'fa-hard-hat', 'Structures', 'Travaux de fondations, structures et infrastructures avec contrôle rigoureux de la qualité.', 'assets/images/2.jpg', 1, ''),
+  ('srv-4', 'Rénovation & finitions', 'fa-paint-roller', 'Finitions', 'Modernisation et mise à niveau des espaces pour améliorer le confort, l’esthétique et la valeur.', 'assets/images/finition.jpg', 1, ''),
+  ('srv-5', 'Électricité', 'fa-bolt', 'Technique', 'Installation, mise aux normes et maintenance des circuits électriques pour un usage performant et sûr.', 'assets/images/electricite.jpg', 1, ''),
+  ('srv-6', 'Plomberie', 'fa-faucet', 'Technique', 'Installation et entretien des réseaux d’eau, de drainage et de chauffage pour un confort durable.', 'assets/images/plomberie.jpg', 1, ''),
+  ('srv-7', 'Solutions & Services Informatiques', 'fa-laptop-code', 'Informatique', 'Développement web, applications métiers, systèmes connectés et solutions digitales sur mesure réalisés par Josué Mus.', 'assets/images/1.jpg', 1, 'https://josue-mus.netlify.app/');
 
 DELETE FROM realisations;
 INSERT INTO realisations (id, title, category, location, year, image, status, summary) VALUES

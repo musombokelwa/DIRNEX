@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS services (
   category TEXT NOT NULL,
   description TEXT NOT NULL,
   image TEXT NOT NULL,
-  active INTEGER NOT NULL DEFAULT 1
+  active INTEGER NOT NULL DEFAULT 1,
+  link_url TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS realisations (

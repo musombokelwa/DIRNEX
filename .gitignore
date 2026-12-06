@@ -1,2 +1,5 @@
 backend/__pycache__/
 database/dirnex.db
+__pycache__/
+*.pyc
+database/dirnex.db

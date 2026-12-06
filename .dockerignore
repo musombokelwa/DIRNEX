@@ -1,0 +1,12 @@
+.git
+.gitignore
+.htaccess
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+*.log
+database/dirnex.db-shm
+database/dirnex.db-wal
+frontend/assets/images/uploads/*
+!frontend/assets/images/uploads/.gitkeep

@@ -58,6 +58,32 @@ class DirnexHandler(SimpleHTTPRequestHandler):
     def _accepts_gzip(self):
         return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
 
+    def _send_cors_headers(self):
+        cors_cfg = (os.environ.get("CORS_ORIGINS") or "*").strip()
+        req_origin = (self.headers.get("Origin") or "").strip()
+        if cors_cfg == "*":
+            if req_origin:
+                self.send_header("Access-Control-Allow-Origin", req_origin)
+                self.send_header("Access-Control-Allow-Credentials", "true")
+                self.send_header("Vary", "Origin")
+            else:
+                self.send_header("Access-Control-Allow-Origin", "*")
+        else:
+            allowed = [o.strip() for o in cors_cfg.split(",") if o.strip()]
+            if req_origin and req_origin in allowed:
+                self.send_header("Access-Control-Allow-Origin", req_origin)
+                self.send_header("Access-Control-Allow-Credentials", "true")
+                self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Session-Token")
+        self.send_header("Access-Control-Max-Age", "86400")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send_json(self, status, payload, extra_headers=None):
         raw_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         use_gzip = len(raw_body) >= 512 and self._accepts_gzip()
@@ -69,6 +95,7 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self._send_cors_headers()
         if extra_headers:
             for k, v in extra_headers:
                 self.send_header(k, v)
@@ -152,6 +179,7 @@ class DirnexHandler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", cache_hdr)
+        self._send_cors_headers()
         if use_gzip:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -197,7 +225,10 @@ class DirnexHandler(SimpleHTTPRequestHandler):
 
     def _cookie_flags(self):
         proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
-        return "; HttpOnly; Path=/; SameSite=Lax" + ("; Secure" if proto == "https" else "")
+        is_https = proto == "https"
+        if is_https and self.headers.get("Origin"):
+            return "; HttpOnly; Path=/; SameSite=None; Secure"
+        return "; HttpOnly; Path=/; SameSite=Lax" + ("; Secure" if is_https else "")
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -232,7 +263,7 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                     return self._send_json(401, {"error": "Identifiant ou mot de passe invalide."})
                 token = db.create_session(user)
                 cookie_hdr = f"{SESSION_COOKIE}={token}{self._cookie_flags()}"
-                return self._send_json(200, {"user": user}, extra_headers=[("Set-Cookie", cookie_hdr)])
+                return self._send_json(200, {"user": user, "token": token}, extra_headers=[("Set-Cookie", cookie_hdr)])
 
             if path == "/api/logout":
                 db.delete_session(self._get_session_token())

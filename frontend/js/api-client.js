@@ -2,19 +2,61 @@
   "use strict";
 
   var publicBootstrapPromise = null;
+  var TOKEN_KEY = "dirnex_session_token";
+
+  function getApiBase() {
+    if (global.DIRNEX_API_BASE) {
+      return String(global.DIRNEX_API_BASE).replace(/\/+$/, "");
+    }
+    var meta = global.document && global.document.querySelector('meta[name="dirnex-api-base"]');
+    if (meta && meta.content) {
+      return String(meta.content).trim().replace(/\/+$/, "");
+    }
+    try {
+      var saved = global.localStorage && global.localStorage.getItem("dirnex_api_base");
+      if (saved) return String(saved).trim().replace(/\/+$/, "");
+    } catch (e) {
+      /* ignore */
+    }
+    return "";
+  }
+
+  function getToken() {
+    try {
+      return (global.sessionStorage && global.sessionStorage.getItem(TOKEN_KEY)) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setToken(tok) {
+    try {
+      if (!global.sessionStorage) return;
+      if (tok) global.sessionStorage.setItem(TOKEN_KEY, tok);
+      else global.sessionStorage.removeItem(TOKEN_KEY);
+    } catch (e) {
+      /* ignore */
+    }
+  }
 
   async function request(method, path, body) {
+    var apiBase = getApiBase();
+    var headers = { Accept: "application/json" };
+    var tok = getToken();
+    if (tok) {
+      headers["X-Session-Token"] = tok;
+    }
     var opts = {
       method: method,
-      credentials: "same-origin",
+      credentials: apiBase ? "include" : "same-origin",
       cache: "no-store",
-      headers: { Accept: "application/json" }
+      headers: headers
     };
     if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
     }
-    var res = await fetch(path, opts);
+    var res = await fetch(apiBase + path, opts);
     var json = {};
     try {
       json = await res.json();
@@ -22,9 +64,16 @@
       json = {};
     }
     if (!res.ok) {
+      if (res.status === 401) setToken("");
       var err = new Error(json.error || "Erreur serveur (" + res.status + ")");
       err.status = res.status;
       throw err;
+    }
+    if (path === "/api/login" && json && json.token) {
+      setToken(json.token);
+    }
+    if (path === "/api/logout") {
+      setToken("");
     }
     if (json && json.data) {
       if (json.mailStatus !== undefined) json.data.mailStatus = json.mailStatus;
@@ -37,6 +86,7 @@
   }
 
   global.DirnexApi = {
+    getApiBase: getApiBase,
     bootstrap: function (forceFresh) {
       if (!forceFresh && publicBootstrapPromise) {
         return publicBootstrapPromise;
