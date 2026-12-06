@@ -1,0 +1,9 @@
+/* DIRNEX Dark Theme — Forms */
+html[data-theme="dark"] {
+  --input-bg: #111217;
+  --input-border: #2b2e38;
+  --input-text: #f3f4f6;
+  --input-label: #e5e7eb;
+  --input-placeholder: #717786;
+  --input-focus-ring: rgba(224, 180, 92, 0.22);
+}

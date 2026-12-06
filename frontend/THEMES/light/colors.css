@@ -1,0 +1,34 @@
+/* DIRNEX Light Theme — Colors (Preserved from original DIRNEX identity) */
+html[data-theme="light"] {
+  --color-brand-primary: #d4a64c;
+  --color-brand-primary-dark: #b9872e;
+  --color-brand-primary-soft: rgba(212, 166, 76, 0.15);
+  --color-navy: #0d1b2a;
+  --color-navy-soft: #1b2a41;
+  --color-icon: #d4a64c;
+  --color-icon-dark: #b9872e;
+
+  --status-success: #1f7a45;
+  --status-success-bright: #16a34a;
+  --status-success-bg: rgba(34, 197, 94, 0.1);
+  --status-success-border: rgba(34, 197, 94, 0.28);
+
+  --status-error: #a12d2d;
+  --status-error-bright: #dc2626;
+  --status-error-bg: rgba(239, 68, 68, 0.1);
+  --status-error-border: rgba(239, 68, 68, 0.24);
+
+  --status-warning: #b45309;
+  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-border: rgba(245, 158, 11, 0.3);
+
+  --status-info: #0369a1;
+  --status-info-bg: rgba(14, 165, 233, 0.12);
+  --status-info-border: rgba(14, 165, 233, 0.28);
+
+  --chart-line: #d4a64c;
+  --chart-point: #b9872e;
+  --chart-grid: #e4e7ec;
+  --chart-area-start: rgba(212, 166, 76, 0.28);
+  --chart-area-end: rgba(212, 166, 76, 0.02);
+}

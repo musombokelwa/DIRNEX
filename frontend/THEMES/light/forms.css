@@ -1,0 +1,9 @@
+/* DIRNEX Light Theme — Forms */
+html[data-theme="light"] {
+  --input-bg: #fbfbfb;
+  --input-border: #e4e7ec;
+  --input-text: #1d2939;
+  --input-label: #0d1b2a;
+  --input-placeholder: #7a8694;
+  --input-focus-ring: rgba(212, 166, 76, 0.22);
+}

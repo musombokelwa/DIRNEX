@@ -1,0 +1,395 @@
+"""DIRNEX Backend HTTP & REST API server (100% Python, server-side state, SMTP & uploads)."""
+
+import base64
+import gzip
+from http.cookies import SimpleCookie
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+import re
+import secrets
+import sys
+from urllib.parse import unquote, urlparse
+
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(BACKEND_DIR)
+FRONTEND_DIR = os.path.join(ROOT_DIR, "frontend")
+UPLOADS_DIR = os.path.join(FRONTEND_DIR, "assets", "images", "uploads")
+sys.path.insert(0, ROOT_DIR)
+sys.path.insert(0, BACKEND_DIR)
+
+from database import db
+import mailer
+
+SESSION_COOKIE = "dirnex_session"
+MAX_BODY_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+COMPRESSIBLE_EXT = {".html", ".css", ".js", ".json", ".svg", ".webmanifest", ".xml", ".txt"}
+IMAGE_CACHE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".ico", ".svg"}
+ASSET_CACHE_EXT = {".css", ".js", ".webmanifest"}
+
+
+class FastThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+class DirnexHandler(SimpleHTTPRequestHandler):
+    """Serves static frontend assets (cached & gzipped) and SQLite-backed /api/* endpoints."""
+
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".html": "text/html; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".js": "application/javascript; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml; charset=utf-8",
+        ".xml": "application/xml; charset=utf-8",
+        ".txt": "text/plain; charset=utf-8",
+        ".webmanifest": "application/manifest+json; charset=utf-8",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=FRONTEND_DIR, **kwargs)
+
+    def log_message(self, format, *args):
+        return
+
+    def _accepts_gzip(self):
+        return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
+    def _send_json(self, status, payload, extra_headers=None):
+        raw_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        use_gzip = len(raw_body) >= 512 and self._accepts_gzip()
+        body = gzip.compress(raw_body, compresslevel=6) if use_gzip else raw_body
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("En-tête Content-Length invalide.") from exc
+        if length <= 0:
+            return {}
+        if length > MAX_BODY_BYTES:
+            raise ValueError("Requête trop volumineuse (max 10 Mo).")
+        raw = self.rfile.read(length).decode("utf-8")
+        try:
+            return json.loads(raw) if raw else {}
+        except json.JSONDecodeError as exc:
+            raise ValueError("Corps JSON invalide.") from exc
+
+    def list_directory(self, path):
+        self.send_error(403, "Directory listing forbidden")
+        return None
+
+    def _serve_static(self):
+        req_path = urlparse(self.path).path
+        if req_path == "/":
+            self.path = "/index.html"
+            req_path = "/index.html"
+
+        fs_path = self.translate_path(req_path)
+        if os.path.isdir(fs_path):
+            index_candidate = os.path.join(fs_path, "index.html")
+            if os.path.isfile(index_candidate):
+                fs_path = index_candidate
+            else:
+                return self.send_error(403, "Directory listing forbidden")
+
+        if not os.path.isfile(fs_path):
+            return self.send_error(404, "File not found")
+
+        _, ext = os.path.splitext(fs_path)
+        ext_lower = ext.lower()
+        ctype = self.guess_type(fs_path)
+
+        if ext_lower in IMAGE_CACHE_EXT:
+            cache_hdr = "public, max-age=86400"
+        elif ext_lower in ASSET_CACHE_EXT:
+            cache_hdr = "public, max-age=3600"
+        else:
+            cache_hdr = "no-cache"
+
+        with open(fs_path, "rb") as f:
+            raw_bytes = f.read()
+
+        use_gzip = ext_lower in COMPRESSIBLE_EXT and len(raw_bytes) >= 512 and self._accepts_gzip()
+        payload = gzip.compress(raw_bytes, compresslevel=6) if use_gzip else raw_bytes
+
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", cache_hdr)
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _get_session_token(self):
+        header_tok = self.headers.get("X-Session-Token")
+        if header_tok:
+            return header_tok.strip()
+        raw_cookie = self.headers.get("Cookie", "")
+        if not raw_cookie:
+            return None
+        cookie = SimpleCookie()
+        cookie.load(raw_cookie)
+        morsel = cookie.get(SESSION_COOKIE)
+        return morsel.value if morsel else None
+
+    def _require_admin(self):
+        session = db.get_session(self._get_session_token())
+        if not session:
+            self._send_json(401, {"error": "Session expirée ou non authentifiée."})
+            return None
+        return session
+
+    def _save_uploaded_image(self, filename, data_url):
+        os.makedirs(UPLOADS_DIR, exist_ok=True)
+        match = re.match(r"^data:image/(jpeg|jpg|png|webp|gif);base64,(.+)$", data_url or "", re.IGNORECASE | re.DOTALL)
+        if not match:
+            raise ValueError("Format d'image invalide (JPEG, PNG, WEBP ou GIF requis).")
+        ext_map = {"jpeg": ".jpg", "jpg": ".jpg", "png": ".png", "webp": ".webp", "gif": ".gif"}
+        ext = ext_map.get(match.group(1).lower(), ".jpg")
+        base_name = re.sub(r"[^a-zA-Z0-9_-]", "-", os.path.splitext(filename or "image")[0]).strip("-") or "photo"
+        safe_name = f"{base_name[:32]}-{secrets.token_hex(4)}{ext}"
+        raw_bytes = base64.b64decode(match.group(2))
+        if len(raw_bytes) > 8 * 1024 * 1024:
+            raise ValueError("L'image dépasse 8 Mo.")
+        dest = os.path.join(UPLOADS_DIR, safe_name)
+        with open(dest, "wb") as f:
+            f.write(raw_bytes)
+        return f"assets/images/uploads/{safe_name}"
+
+    def _cookie_flags(self):
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        return "; HttpOnly; Path=/; SameSite=Lax" + ("; Secure" if proto == "https" else "")
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        try:
+            if path == "/api/health":
+                db.ping()
+                return self._send_json(200, {"status": "ok", "database": "sqlite", "engine": "python"})
+            if path == "/api/bootstrap":
+                return self._send_json(200, db.get_public_data())
+            if path == "/api/me":
+                session = db.get_session(self._get_session_token())
+                if not session:
+                    return self._send_json(401, {"authenticated": False})
+                return self._send_json(200, {"authenticated": True, "user": session})
+            if path == "/api/admin/bootstrap":
+                if not self._require_admin():
+                    return
+                return self._send_json(200, db.get_admin_data())
+            if path.startswith("/api/"):
+                return self._send_json(404, {"error": "Route API inconnue"})
+            return self._serve_static()
+        except Exception as exc:
+            return self._send_json(500, {"error": f"Erreur serveur : {exc}"})
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            data = self._read_json()
+            if path == "/api/login":
+                user = db.authenticate_user(data.get("username", ""), data.get("password", ""))
+                if not user:
+                    return self._send_json(401, {"error": "Identifiant ou mot de passe invalide."})
+                token = db.create_session(user)
+                cookie_hdr = f"{SESSION_COOKIE}={token}{self._cookie_flags()}"
+                return self._send_json(200, {"user": user}, extra_headers=[("Set-Cookie", cookie_hdr)])
+
+            if path == "/api/logout":
+                db.delete_session(self._get_session_token())
+                cookie_hdr = f"{SESSION_COOKIE}=; Max-Age=0{self._cookie_flags()}"
+                return self._send_json(200, {"ok": True}, extra_headers=[("Set-Cookie", cookie_hdr)])
+
+            if path == "/api/quotes":
+                quote = db.create_quote(data)
+                mail_status, mail_detail = mailer.DirnexMailer().send_quote_notification(quote)
+                return self._send_json(201, {"id": quote.id, "ok": True, "mailStatus": mail_status, "mailDetail": mail_detail})
+
+            if path == "/api/visit":
+                analytics = db.record_visit(data.get("visitorId", ""), data.get("page", "/"))
+                return self._send_json(201, {"ok": True, "total": analytics["total"], "today": analytics["today"]})
+
+            # All other POST routes require an active admin session
+            if not self._require_admin():
+                return
+
+            if path == "/api/gallery":
+                label = (data.get("label") or "").strip() or "Photographie DIRNEX"
+                if data.get("dataUrl"):
+                    added_file = self._save_uploaded_image(data.get("filename", "photo.jpg"), data["dataUrl"])
+                    db.add_gallery_item(added_file, label)
+                elif data.get("url"):
+                    added_file = data["url"].strip()
+                    if not (added_file.startswith("http://") or added_file.startswith("https://") or added_file.startswith("assets/")):
+                        raise ValueError("L'URL doit commencer par http://, https:// ou assets/.")
+                    db.add_gallery_item(added_file, label)
+                else:
+                    raise ValueError("Fournissez une URL d'image ou un fichier à importer.")
+                return self._send_json(201, {"added": {"file": added_file, "label": label}, "data": db.get_admin_data()})
+
+            creators = {
+                "/api/services": db.create_service,
+                "/api/realisations": db.create_realisation,
+                "/api/actualites": db.create_actualite,
+                "/api/team": db.create_team_member,
+                "/api/testimonials": db.create_testimonial,
+                "/api/users": db.create_user,
+            }
+            if path in creators:
+                new_id = creators[path](data)
+                return self._send_json(201, {"id": new_id, "data": db.get_admin_data()})
+
+            if path == "/api/reset":
+                db.init_db(force_seed=True)
+                return self._send_json(200, {"data": db.get_admin_data()})
+
+            parts = [unquote(p) for p in path.strip("/").split("/")]
+            if len(parts) == 4 and parts[0] == "api" and parts[1] == "quotes" and parts[3] == "reply":
+                quote_id = parts[2]
+                admin_data = db.get_admin_data()
+                default_from = admin_data["settings"].get("companyEmail", "contact@dirnex.cd")
+                from_email = (data.get("fromEmail") or default_from).strip()
+                to_email = (data.get("toEmail") or "").strip()
+                subject = (data.get("subject") or "Réponse DIRNEX").strip()
+                body = (data.get("body") or "").strip()
+                if not to_email or not body:
+                    raise ValueError("L'adresse e-mail du destinataire et le message sont obligatoires.")
+                mail_status, mail_detail = mailer.DirnexMailer().send_reply_email(from_email, to_email, subject, body)
+                db.add_quote_reply(quote_id, from_email, to_email, subject, body, mail_status)
+                return self._send_json(200, {
+                    "ok": True,
+                    "mailStatus": mail_status,
+                    "mailDetail": mail_detail,
+                    "data": db.get_admin_data(),
+                })
+            if len(parts) == 3 and parts[0] == "api" and parts[1] == "cms":
+                key = db.add_cms_block(parts[2], data)
+                return self._send_json(201, {"key": key, "data": db.get_admin_data()})
+            if len(parts) == 4 and parts[0] == "api" and parts[1] == "trash" and parts[3] == "restore":
+                db.restore_from_trash(parts[2])
+                return self._send_json(200, {"data": db.get_admin_data()})
+
+            return self._send_json(404, {"error": "Route API inconnue"})
+        except ValueError as exc:
+            return self._send_json(400, {"error": str(exc)})
+        except Exception as exc:
+            return self._send_json(400, {"error": str(exc)})
+
+    def do_PUT(self):
+        if not self._require_admin():
+            return
+        path = urlparse(self.path).path
+        parts = [unquote(p) for p in path.strip("/").split("/")]
+        try:
+            data = self._read_json()
+            if len(parts) == 3 and parts[0] == "api" and parts[1] == "cms":
+                db.update_cms_page(parts[2], data)
+                return self._send_json(200, {"data": db.get_admin_data()})
+
+            if len(parts) == 3 and parts[0] == "api" and parts[1] == "pages":
+                db.update_page(parts[2], data)
+                return self._send_json(200, {"data": db.get_admin_data()})
+
+            if path == "/api/settings":
+                db.update_settings(data)
+                return self._send_json(200, {"data": db.get_admin_data()})
+
+            if path == "/api/me/password":
+                session = db.get_session(self._get_session_token())
+                db.change_own_password(session["id"], data.get("currentPassword", ""), data.get("newPassword", ""))
+                return self._send_json(200, {"ok": True})
+
+            updaters = {
+                "services": db.update_service,
+                "realisations": db.update_realisation,
+                "actualites": db.update_actualite,
+                "team": db.update_team_member,
+                "testimonials": db.update_testimonial,
+                "users": db.update_user,
+            }
+            if len(parts) == 3 and parts[0] == "api" and parts[1] in updaters:
+                updaters[parts[1]](parts[2], data)
+                return self._send_json(200, {"data": db.get_admin_data()})
+
+            return self._send_json(404, {"error": "Route API inconnue"})
+        except Exception as exc:
+            return self._send_json(400, {"error": str(exc)})
+
+    def do_PATCH(self):
+        if not self._require_admin():
+            return
+        path = urlparse(self.path).path
+        parts = [unquote(p) for p in path.strip("/").split("/")]
+        try:
+            data = self._read_json()
+            if path == "/api/notifications/read-all":
+                db.mark_all_notifications_read()
+                return self._send_json(200, {"data": db.get_admin_data()})
+            if len(parts) == 3 and parts[0] == "api" and parts[1] == "quotes":
+                db.update_quote_status(parts[2], data.get("status", "Nouveau"))
+                return self._send_json(200, {"data": db.get_admin_data()})
+            if len(parts) == 4 and parts[0] == "api" and parts[3] == "toggle":
+                db.toggle_column(parts[1], parts[2])
+                return self._send_json(200, {"data": db.get_admin_data()})
+            return self._send_json(404, {"error": "Route API inconnue"})
+        except Exception as exc:
+            return self._send_json(400, {"error": str(exc)})
+
+    def do_DELETE(self):
+        if not self._require_admin():
+            return
+        path = urlparse(self.path).path
+        parts = [unquote(p) for p in path.strip("/").split("/")]
+        try:
+            if path == "/api/gallery":
+                data = self._read_json()
+                db.delete_gallery_item(data.get("file", ""))
+                return self._send_json(200, {"data": db.get_admin_data()})
+            if path == "/api/trash":
+                db.empty_trash()
+                return self._send_json(200, {"data": db.get_admin_data()})
+            if len(parts) == 3 and parts[0] == "api" and parts[1] == "trash":
+                db.purge_trash_item(parts[2])
+                return self._send_json(200, {"data": db.get_admin_data()})
+            if len(parts) == 4 and parts[0] == "api" and parts[1] == "cms":
+                db.delete_cms_block(parts[2], parts[3])
+                return self._send_json(200, {"data": db.get_admin_data()})
+            if len(parts) == 3 and parts[0] == "api":
+                db.delete_row(parts[1], parts[2])
+                return self._send_json(200, {"data": db.get_admin_data()})
+            return self._send_json(404, {"error": "Route API inconnue"})
+        except Exception as exc:
+            return self._send_json(400, {"error": str(exc)})
+
+
+def run(host=None, port=None):
+    if port is None:
+        port = int(os.environ.get("PORT", "8766"))
+    if host is None:
+        host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
+    db.init_db()
+    server = FastThreadingHTTPServer((host, port), DirnexHandler)
+    print(f"DIRNEX Python server running at http://{host}:{port} (frontend={FRONTEND_DIR}, db={db.DB_PATH})")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    run()

@@ -1,0 +1,9 @@
+/* DIRNEX Light Theme — Borders */
+html[data-theme="light"] {
+  --border-color: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-sidebar: rgba(255, 255, 255, 0.1);
+  --border-card-hover: #d4a64c;
+  --border-focus: #d4a64c;
+}

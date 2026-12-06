@@ -1,0 +1,16 @@
+/* DIRNEX Dark Theme — Surfaces */
+html[data-theme="dark"] {
+  --surface-card: #17181d;
+  --surface-elevated: #1d1f26;
+  --surface-subtle: #121318;
+  --surface-sidebar: #0b0c0f;
+  --surface-sidebar-hover: rgba(224, 180, 92, 0.08);
+  --surface-sidebar-active: linear-gradient(135deg, #e5ba62, #c69335);
+  --surface-topbar: #111216;
+  --surface-popover: #191b22;
+  --surface-preview-bg: #0c0d10;
+  --shadow-card: 0 18px 40px rgba(0, 0, 0, 0.48);
+  --shadow-service: 0 12px 30px rgba(0, 0, 0, 0.36);
+  --shadow-hover: 0 20px 44px rgba(0, 0, 0, 0.62);
+  --shadow-popover: 0 22px 48px rgba(0, 0, 0, 0.65);
+}

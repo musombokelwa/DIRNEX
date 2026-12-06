@@ -1,0 +1,20 @@
+/* DIRNEX Dark Theme — Backgrounds */
+html[data-theme="dark"] {
+  --bg-page: #09090b;
+  --bg-alt: #111216;
+  --bg-header: rgba(10, 10, 13, 0.94);
+  --bg-mobile-nav: rgba(12, 13, 16, 0.98);
+  --bg-footer: #07080a;
+  --bg-footer-bottom: rgba(0, 0, 0, 0.45);
+  --bg-hero-overlay: linear-gradient(
+    95deg,
+    rgba(8, 8, 10, 0.92) 0%,
+    rgba(10, 11, 14, 0.72) 52%,
+    rgba(10, 11, 14, 0.38) 100%
+  );
+  --bg-page-hero: linear-gradient(135deg, rgba(9, 10, 12, 0.98), rgba(20, 22, 28, 0.96));
+  --bg-cta: linear-gradient(135deg, #17181e, #0f1014);
+  --bg-feature-strip: #111216;
+  --bg-badge-eyebrow: rgba(224, 180, 92, 0.14);
+  --bg-social: rgba(224, 180, 92, 0.14);
+}

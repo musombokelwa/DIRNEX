@@ -1,0 +1,9 @@
+/* DIRNEX Dark Theme — Borders */
+html[data-theme="dark"] {
+  --border-color: #2a2c35;
+  --border-strong: #3a3d49;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-sidebar: #1f2128;
+  --border-card-hover: rgba(224, 180, 92, 0.45);
+  --border-focus: #e0b45c;
+}

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DIRNEX ADMIN | Back-office</title>
+  <link rel="icon" href="assets/images/dirnex.JPG" type="image/x-icon">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <script src="THEMES/theme-manager.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"></noscript>
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#d4af37">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+</head>
+<body>
+  <section id="loginScreen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-brand-left">
+          <img src="assets/images/dirnex.JPG" alt="Logo DIRNEX">
+          <div>
+            <h1>DIRNEX</h1>
+            <span>Admin Back-office</span>
+          </div>
+        </div>
+        <div data-theme-mount="compact" data-theme-surface="true"></div>
+      </div>
+
+      <p class="login-subtitle">Connectez-vous pour gérer les contenus du site, les réalisations, les demandes de devis et les paramètres DIRNEX.</p>
+
+      <form id="loginForm" autocomplete="off">
+        <div class="form-group">
+          <label for="loginUsername">Identifiant</label>
+          <input id="loginUsername" type="text" placeholder="Votre identifiant" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Mot de passe</label>
+          <input id="loginPassword" type="password" placeholder="Votre mot de passe" autocomplete="current-password" required>
+        </div>
+        <div id="loginError" class="login-demo-hint" style="display:none;color:var(--status-error);border-color:var(--status-error-border);margin-bottom:12px;"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">
+          <i class="fa-solid fa-right-to-bracket"></i> Se connecter
+        </button>
+      </form>
+
+      <div class="login-footer-row">
+        <a href="index.html" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-left"></i> Retour au site public</a>
+        <span style="font-size:0.8rem;color:var(--text-muted);">Thème actif : <strong data-theme-status-label>Auto</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <div id="adminShell" class="admin-shell" hidden>
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <aside id="adminSidebar" class="admin-sidebar" aria-label="Navigation Back-office">
+      <div class="sidebar-brand">
+        <img src="assets/images/dirnex.JPG" alt="Logo DIRNEX">
+        <div>
+          <span class="sidebar-brand-title">DIRNEX</span>
+          <span class="sidebar-brand-sub">Admin</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-item-left"><i class="fa-solid fa-house"></i> Tableau de bord</span>
+        </button>
+
+        <button type="button" class="nav-item" id="toggleSiteGroup">
+          <span class="nav-item-left"><i class="fa-solid fa-layer-group"></i> Contenus du site</span>
+          <i class="fa-solid fa-chevron-down" id="siteGroupChevron"></i>
+        </button>
+        <div class="nav-group-children" id="siteGroupChildren">
+          <button type="button" class="nav-item" data-view="pages">
+            <span class="nav-item-left"><i class="fa-solid fa-file-lines"></i> Pages</span>
+          </button>
+          <button type="button" class="nav-item" data-view="cms">
+            <span class="nav-item-left"><i class="fa-solid fa-pen-ruler"></i> Éditeur CMS</span>
+          </button>
+        </div>
+
+        <button type="button" class="nav-item" data-view="services">
+          <span class="nav-item-left"><i class="fa-solid fa-briefcase"></i> Services</span>
+        </button>
+        <button type="button" class="nav-item" data-view="realisations">
+          <span class="nav-item-left"><i class="fa-solid fa-building"></i> Réalisations</span>
+        </button>
+        <button type="button" class="nav-item" data-view="gallery">
+          <span class="nav-item-left"><i class="fa-solid fa-images"></i> Galerie photos</span>
+        </button>
+        <button type="button" class="nav-item" data-view="quotes">
+          <span class="nav-item-left"><i class="fa-solid fa-envelope-open-text"></i> Demandes de devis</span>
+          <span class="nav-badge" id="sidebarQuotesBadge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="actualites">
+          <span class="nav-item-left"><i class="fa-solid fa-newspaper"></i> Actualités</span>
+        </button>
+        <button type="button" class="nav-item" data-view="team">
+          <span class="nav-item-left"><i class="fa-solid fa-users"></i> Équipe</span>
+        </button>
+        <button type="button" class="nav-item" data-view="testimonials">
+          <span class="nav-item-left"><i class="fa-solid fa-comments"></i> Témoignages</span>
+        </button>
+        <button type="button" class="nav-item" data-view="users">
+          <span class="nav-item-left"><i class="fa-solid fa-user-shield"></i> Utilisateurs</span>
+        </button>
+        <button type="button" class="nav-item" data-view="notifications">
+          <span class="nav-item-left"><i class="fa-solid fa-bell"></i> Notifications</span>
+          <span class="nav-badge" id="sidebarNotifBadge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="trash">
+          <span class="nav-item-left"><i class="fa-solid fa-trash-can"></i> Corbeille</span>
+          <span class="nav-badge" id="sidebarTrashBadge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="settings">
+          <span class="nav-item-left"><i class="fa-solid fa-gear"></i> Paramètres</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="index.html" class="nav-item">
+          <span class="nav-item-left"><i class="fa-solid fa-arrow-up-right-from-square"></i> Voir le site public</span>
+        </a>
+        <button type="button" class="nav-item" id="sidebarLogoutBtn">
+          <span class="nav-item-left"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button type="button" id="sidebarToggleBtn" class="sidebar-toggle" aria-label="Ouvrir le menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <span class="topbar-greeting">Bonjour, Administrateur</span>
+        </div>
+
+        <div class="topbar-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input id="globalSearchInput" type="search" placeholder="Rechercher un contenu, un projet, un client...">
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="notifBtn" class="icon-btn" aria-label="Notifications">
+            <i class="fa-solid fa-bell"></i>
+            <span class="dot-badge" id="topbarNotifDot">0</span>
+          </button>
+
+          <button type="button" id="profileBtn" class="profile-btn" aria-haspopup="true" aria-expanded="false">
+            <span class="profile-avatar">AD</span>
+            <span>Administrateur</span>
+            <i class="fa-solid fa-chevron-down" style="font-size:0.72rem;"></i>
+          </button>
+
+          <div id="notifPopover" class="topbar-popover" hidden>
+            <div class="popover-head">
+              <strong>Notifications</strong>
+              <button type="button" class="btn btn-outline btn-sm" id="markAllReadBtn">Tout lire</button>
+            </div>
+            <div id="notifPopoverList"></div>
+            <div class="popover-section">
+              <button type="button" class="popover-link" data-jump-view="notifications">
+                <i class="fa-solid fa-bell"></i> Voir toutes les notifications
+              </button>
+            </div>
+          </div>
+
+          <div id="profilePopover" class="topbar-popover" hidden>
+            <div class="popover-head">
+              <div>
+                <strong id="profileNameLabel">Administrateur DIRNEX</strong>
+                <div id="profileRoleLabel" style="font-size:0.78rem;color:var(--text-muted);">Session serveur active</div>
+              </div>
+            </div>
+            <div class="popover-section">
+              <span class="popover-label">Thème de l'application</span>
+              <div data-theme-mount="pill" data-theme-surface="true"></div>
+              <div style="font-size:0.76rem;color:var(--text-muted);margin-top:6px;">
+                Actif : <strong data-theme-status-label>Auto</strong>
+              </div>
+            </div>
+            <div class="popover-section">
+              <button type="button" class="popover-link" data-jump-view="settings">
+                <i class="fa-solid fa-sliders"></i> Paramètres &amp; Apparence
+              </button>
+              <button type="button" class="popover-link" id="profileChangePwBtn">
+                <i class="fa-solid fa-key"></i> Changer mon mot de passe
+              </button>
+              <a href="index.html" class="popover-link">
+                <i class="fa-solid fa-globe"></i> Ouvrir le site public
+              </a>
+              <button type="button" class="popover-link danger" id="profileLogoutBtn">
+                <i class="fa-solid fa-right-from-bracket"></i> Déconnexion
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="adminViewRoot" class="admin-content"></main>
+    </div>
+  </div>
+
+  <div id="adminToast" class="admin-toast" hidden>
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="adminToastText">Modifications enregistrées</span>
+  </div>
+
+  <script src="js/api-client.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/pwa.js"></script>
+</body>
+</html>

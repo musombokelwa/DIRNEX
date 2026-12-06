@@ -1,0 +1,20 @@
+/* DIRNEX Dark Theme — Text */
+html[data-theme="dark"] {
+  --text-primary: #e5e7eb;
+  --text-heading: #ffffff;
+  --text-secondary: #a1a7b3;
+  --text-muted: #9ca3af;
+  --text-on-dark: #ffffff;
+  --text-on-header: #ffffff;
+  --text-on-header-muted: rgba(255, 255, 255, 0.78);
+  --text-on-footer-muted: #9ca3af;
+  --text-on-footer-bottom: #717786;
+  --text-link-arrow: #e0b45c;
+  --text-stat-strong: #ffffff;
+  --text-hero-title: #ffffff;
+  --text-hero-accent: #e0b45c;
+  --text-hero-copy: rgba(229, 231, 235, 0.88);
+  --text-sidebar: #a1a7b3;
+  --text-sidebar-active: #111215;
+  --text-social: #e0b45c;
+}

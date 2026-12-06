@@ -1,0 +1,8 @@
+/* DIRNEX Light Theme — Tables */
+html[data-theme="light"] {
+  --table-bg: #ffffff;
+  --table-header-bg: #f4f6f9;
+  --table-header-text: #475467;
+  --table-row-hover: #f9fafb;
+  --table-border: #e4e7ec;
+}

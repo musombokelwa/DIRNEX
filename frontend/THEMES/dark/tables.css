@@ -1,0 +1,8 @@
+/* DIRNEX Dark Theme — Tables */
+html[data-theme="dark"] {
+  --table-bg: #17181d;
+  --table-header-bg: #121318;
+  --table-header-text: #a1a7b3;
+  --table-row-hover: rgba(224, 180, 92, 0.06);
+  --table-border: #252730;
+}

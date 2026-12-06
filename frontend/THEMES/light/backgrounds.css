@@ -1,0 +1,15 @@
+/* DIRNEX Light Theme — Backgrounds */
+html[data-theme="light"] {
+  --bg-page: #f6f3ee;
+  --bg-alt: #edf1f5;
+  --bg-header: rgba(13, 27, 42, 0.96);
+  --bg-mobile-nav: rgba(13, 27, 42, 0.98);
+  --bg-footer: #0d1b2a;
+  --bg-footer-bottom: rgba(0, 0, 0, 0.18);
+  --bg-hero-overlay: linear-gradient(rgba(13, 27, 42, 0.72), rgba(13, 27, 42, 0.75));
+  --bg-page-hero: linear-gradient(135deg, rgba(13, 27, 42, 0.9), rgba(27, 42, 65, 0.92));
+  --bg-cta: #0d1b2a;
+  --bg-feature-strip: #ffffff;
+  --bg-badge-eyebrow: rgba(212, 166, 76, 0.14);
+  --bg-social: rgba(212, 166, 76, 0.12);
+}

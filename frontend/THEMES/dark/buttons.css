@@ -1,0 +1,19 @@
+/* DIRNEX Dark Theme — Buttons */
+html[data-theme="dark"] {
+  --btn-primary-bg: linear-gradient(135deg, #e5ba62, #c69335);
+  --btn-primary-text: #111215;
+  --btn-primary-shadow: 0 10px 26px rgba(224, 180, 92, 0.25);
+
+  --btn-secondary-bg: rgba(20, 22, 28, 0.78);
+  --btn-secondary-text: #ffffff;
+  --btn-secondary-border: rgba(224, 180, 92, 0.35);
+
+  --btn-outline-bg: #181a20;
+  --btn-outline-text: #f3f4f6;
+  --btn-outline-border: #2e313c;
+  --btn-outline-hover-bg: #22252e;
+
+  --btn-header-cta-bg: linear-gradient(135deg, #e5ba62, #c69335);
+  --btn-header-cta-text: #111215;
+  --btn-header-cta-border: rgba(224, 180, 92, 0.4);
+}

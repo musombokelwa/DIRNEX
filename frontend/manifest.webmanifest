@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "DIRNEX — Building & Development",
+  "short_name": "DIRNEX",
+  "description": "Application Web DIRNEX : bâtiment, génie civil, rénovation, électricité et plomberie.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d10",
+  "theme_color": "#d4af37",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
