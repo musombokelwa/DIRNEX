@@ -10,7 +10,7 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(function () {});
+      navigator.serviceWorker.register("sw.js").catch(function () {});
     }
   }
 
@@ -19,8 +19,8 @@
     try {
       new Notification(title, {
         body: body || "",
-        icon: "/assets/icons/icon-192.png",
-        badge: "/assets/icons/icon-192.png"
+        icon: "assets/icons/icon-192.png",
+        badge: "assets/icons/icon-192.png"
       });
     } catch (e) {
       /* ignore */

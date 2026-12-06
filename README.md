@@ -6,6 +6,8 @@ Architecture séparée en trois dossiers uniques :
 - `backend/` : serveur HTTP + API REST (`server.py`) et passerelle mail SMTP (`mailer.py`).
 - `database/` : schéma relationnel (`schema.sql`), données initiales (`seed.sql`), couche d'accès (`db.py`) et base SQLite (`dirnex.db`).
 
+Pour une description technique complète (schéma SQLite, API REST, sécurité, performance, déploiement et protocole d'évaluation), consulter [DOCUMENTATION.md](DOCUMENTATION.md).
+
 ## Lancement
 
 ```powershell

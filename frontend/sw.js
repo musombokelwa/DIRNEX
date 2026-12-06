@@ -1,22 +1,22 @@
-const CACHE_NAME = "dirnex-pwa-v2";
+const CACHE_NAME = "dirnex-pwa-v3";
 const CORE_ASSETS = [
-  "/",
-  "/index.html",
-  "/about.html",
-  "/services.html",
-  "/realisations.html",
-  "/methode.html",
-  "/actualites.html",
-  "/contact.html",
-  "/css/index.css",
-  "/THEMES/themes.css",
-  "/THEMES/theme-manager.js",
-  "/js/api-client.js",
-  "/js/index.js",
-  "/js/pwa.js",
-  "/manifest.webmanifest",
-  "/assets/icons/icon-192.png",
-  "/assets/icons/icon-512.png"
+  "./",
+  "index.html",
+  "about.html",
+  "services.html",
+  "realisations.html",
+  "methode.html",
+  "actualites.html",
+  "contact.html",
+  "css/index.css",
+  "THEMES/themes.css",
+  "THEMES/theme-manager.js",
+  "js/api-client.js",
+  "js/index.js",
+  "js/pwa.js",
+  "manifest.webmanifest",
+  "assets/icons/icon-192.png",
+  "assets/icons/icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -41,7 +41,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const isHtml = event.request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname === "/";
+  const isHtml = event.request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/");
   if (isHtml) {
     event.respondWith(
       fetch(event.request)
@@ -81,7 +81,7 @@ self.addEventListener("notificationclick", (event) => {
       if (clients.length > 0) {
         return clients[0].focus();
       }
-      return self.clients.openWindow("/admin.html");
+      return self.clients.openWindow("admin.html");
     })
   );
 });

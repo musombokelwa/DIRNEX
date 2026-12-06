@@ -96,6 +96,12 @@ class DirnexHandler(SimpleHTTPRequestHandler):
 
     def _serve_static(self):
         req_path = urlparse(self.path).path
+        if req_path == "/frontend" or req_path == "/frontend/":
+            req_path = "/index.html"
+            self.path = "/index.html"
+        elif req_path.startswith("/frontend/"):
+            req_path = req_path[len("/frontend"):]
+            self.path = req_path
         if req_path == "/":
             self.path = "/index.html"
             req_path = "/index.html"
