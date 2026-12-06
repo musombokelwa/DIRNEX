@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nos services | DIRNEX</title>
   <meta name="description" content="Découvrez les services DIRNEX en construction, rénovation, électricité, plomberie et supervision de chantier à Lubumbashi, en RDC.">
-  <link rel="icon" href="assets/images/dirnex.JPG" type="image/x-icon">
+  <link rel="icon" href="assets/icons/favicon.png" type="image/png">
+  <link rel="shortcut icon" href="assets/icons/favicon.png" type="image/png">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <script src="THEMES/theme-manager.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" media="print" onload="this.media='all'">
@@ -156,18 +157,23 @@
             </div>
           </article>
 
-          <article class="service-feature">
+          <article class="service-feature" id="informatique">
             <div class="service-media">
-              <img src="assets/images/1.jpg" alt="Solutions et Services Informatiques DIRNEX" loading="lazy" decoding="async">
+              <img src="assets/images/info.jpeg" alt="Solutions et Services Informatiques DIRNEX" loading="lazy" decoding="async">
             </div>
             <div class="service-copy">
               <h3>Solutions &amp; Services Informatiques</h3>
-              <p>Développement web, applications métiers, systèmes connectés et solutions digitales sur mesure réalisés par Josué Mus.</p>
+              <p>Pôle numérique piloté par Josué Mus : nous concevons des sites web professionnels, applications de gestion, systèmes connectés, tableaux de bord et architectures sécurisées pour digitaliser votre activité.</p>
               <ul class="service-points">
-                <li>Conception de sites web et plateformes métiers</li>
-                <li>Systèmes de gestion et automatisation sur mesure</li>
-                <li>Découvrir les réalisations informatiques : <a href="https://josue-mus.netlify.app/" target="_blank" rel="noopener noreferrer" class="link-arrow">josue-mus.netlify.app <i class="fa-solid fa-arrow-up-right-from-square"></i></a></li>
+                <li>Sites web institutionnels et plateformes sur mesure rapides, modernes et adaptées mobile</li>
+                <li>Applications métiers et tableaux de bord temps réel (gestion de clients, devis, stocks et chantiers)</li>
+                <li>Systèmes API, bases de données fiables, hébergement cloud / Docker et automatisation des processus</li>
+                <li>Sécurisation des accès, surveillance réseau, sauvegardes et accompagnement technique continu</li>
               </ul>
+              <div style="margin-top:1.1rem;display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
+                <a href="contact.html#devis" class="link-arrow">Demander un devis <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="https://josue-mus.netlify.app/" target="_blank" rel="noopener noreferrer" class="link-arrow">Visiter le site informatique (Josué Mus) <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+              </div>
             </div>
           </article>
         </div>
@@ -237,21 +243,31 @@
           showcase.innerHTML = '<div class="info-panel" style="text-align:center;"><p>Aucun service publié pour le moment.</p></div>';
           return;
         }
-        showcase.innerHTML = items.map((srv, idx) => `
-          <article class="service-feature ${idx % 2 === 1 ? "reverse" : ""}">
+        showcase.innerHTML = items.map((srv, idx) => {
+          const pts = String(srv.points || "")
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+          const pointsHtml = pts.length
+            ? `<ul class="service-points">${pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
+            : "";
+          const anchorId = (srv.category || "").toLowerCase().indexOf("informatique") !== -1 ? ' id="informatique"' : "";
+          return `
+          <article class="service-feature ${idx % 2 === 1 ? "reverse" : ""}"${anchorId}>
             <div class="service-media">
               <img src="${esc(srv.image)}" alt="${esc(srv.title)}" loading="lazy" decoding="async">
             </div>
             <div class="service-copy">
               <h3><i class="fa-solid ${esc(srv.icon)}" aria-hidden="true"></i> ${esc(srv.title)}</h3>
               <p>${esc(srv.description)}</p>
-              <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
+              ${pointsHtml}
+              <div style="margin-top:1.1rem;display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
                 <a href="contact.html#devis" class="link-arrow">Demander un devis <i class="fa-solid fa-arrow-right"></i></a>
                 ${srv.link_url ? `<a href="${esc(srv.link_url)}" target="_blank" rel="noopener noreferrer" class="link-arrow">Visiter le site (${esc(srv.category)}) <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ""}
               </div>
             </div>
-          </article>
-        `).join("");
+          </article>`;
+        }).join("");
         window.dispatchEvent(new CustomEvent("dirnex:cards-rendered"));
       } catch (e) { /* keep static fallback */ }
     })();

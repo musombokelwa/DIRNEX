@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS services (
   description TEXT NOT NULL,
   image TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1,
-  link_url TEXT NOT NULL DEFAULT ''
+  link_url TEXT NOT NULL DEFAULT '',
+  points TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS realisations (

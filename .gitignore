@@ -3,3 +3,6 @@ database/dirnex.db
 __pycache__/
 *.pyc
 database/dirnex.db
+__pycache__/
+*.pyc
+database/dirnex.db

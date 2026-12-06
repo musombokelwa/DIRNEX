@@ -170,6 +170,16 @@ class DirnexHandler(SimpleHTTPRequestHandler):
         else:
             cache_hdr = "no-cache"
 
+        stat_res = os.stat(fs_path)
+        etag = f'"{stat_res.st_mtime_ns:x}-{stat_res.st_size:x}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache_hdr)
+            self._send_cors_headers()
+            self.end_headers()
+            return
+
         with open(fs_path, "rb") as f:
             raw_bytes = f.read()
 
@@ -179,6 +189,7 @@ class DirnexHandler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", cache_hdr)
+        self.send_header("ETag", etag)
         self._send_cors_headers()
         if use_gzip:
             self.send_header("Content-Encoding", "gzip")

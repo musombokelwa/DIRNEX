@@ -643,8 +643,9 @@
       '<div class="form-group"><label for="srvCat">Catégorie</label><input id="srvCat" type="text" value="' + esc(editing ? editing.category : "") + '" placeholder="Ex: Gros œuvre" required></div>' +
       buildImageField("srvImg", "Photographie (Galerie, URL ou importer)", editing ? editing.image : "", data.gallery, "") +
       '<div class="form-group"><label for="srvIcon">Icône FontAwesome</label><input id="srvIcon" type="text" value="' + esc(editing ? editing.icon : "fa-helmet-safety") + '" required></div>' +
-      '<div class="form-group"><label for="srvDesc">Description</label><input id="srvDesc" type="text" value="' + esc(editing ? editing.description : "") + '" placeholder="Description du service..." required></div>' +
+      '<div class="form-group"><label for="srvDesc">Description principale</label><input id="srvDesc" type="text" value="' + esc(editing ? editing.description : "") + '" placeholder="Description du service..." required></div>' +
       '<div class="form-group"><label for="srvLink">Lien externe / Site du pôle (optionnel)</label><input id="srvLink" type="url" value="' + esc(editing && editing.link_url ? editing.link_url : "") + '" placeholder="https://..."></div>' +
+      '<div class="form-group" style="grid-column:1 / -1;"><label for="srvPoints">Détails point par point (1 point par ligne)</label><textarea id="srvPoints" rows="3" placeholder="Ex: Conception architecturale&#10;Suivi technique et contrôle qualité">' + esc(editing && editing.points ? editing.points : "") + "</textarea></div>" +
       '<div style="display:flex;gap:10px;"><button type="submit" class="btn btn-primary"><i class="fa-solid ' + (editing ? "fa-floppy-disk" : "fa-plus") + '"></i> ' + (editing ? "Mettre à jour" : "Ajouter un service") + "</button>" +
       (editing ? '<button type="button" class="btn btn-outline" id="cancelEditSrv">Annuler</button>' : "") + "</div></form>" +
       '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Service</th><th>Catégorie</th><th>Statut</th><th>Actions</th></tr></thead><tbody>' +
@@ -662,7 +663,8 @@
         image: document.getElementById("srvImg").value,
         icon: document.getElementById("srvIcon").value.trim(),
         description: document.getElementById("srvDesc").value.trim(),
-        linkUrl: document.getElementById("srvLink").value.trim()
+        linkUrl: document.getElementById("srvLink").value.trim(),
+        points: document.getElementById("srvPoints").value.trim()
       };
       try {
         if (editing) {

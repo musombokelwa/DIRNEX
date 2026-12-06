@@ -123,9 +123,13 @@
       var homeServicesGrid = document.getElementById("homeServicesGrid");
       if (homeServicesGrid && Array.isArray(data.services) && data.services.length) {
         homeServicesGrid.innerHTML = data.services.map(function (srv) {
+          var isIt = (srv.category || "").toLowerCase().indexOf("informatique") !== -1;
           var extLink = srv.link_url
-            ? '<div style="margin-top:0.85rem;"><a href="' + esc(srv.link_url) + '" target="_blank" rel="noopener noreferrer" class="link-arrow">Visiter le site informatique <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>'
-            : "";
+            ? '<div style="margin-top:0.85rem;display:flex;gap:12px;flex-wrap:wrap;">' +
+              '<a href="services.html' + (isIt ? "#informatique" : "") + '" class="link-arrow">Détails du service <i class="fa-solid fa-arrow-right"></i></a>' +
+              '<a href="' + esc(srv.link_url) + '" target="_blank" rel="noopener noreferrer" class="link-arrow">Visiter le site informatique <i class="fa-solid fa-arrow-up-right-from-square"></i></a>' +
+              "</div>"
+            : '<div style="margin-top:0.75rem;"><a href="services.html" class="link-arrow">En savoir plus <i class="fa-solid fa-arrow-right"></i></a></div>';
           return (
             '<article class="service-card">' +
             '<i class="fa-solid ' + esc(srv.icon || "fa-helmet-safety") + '" aria-hidden="true"></i>' +
@@ -219,8 +223,10 @@
           document.querySelectorAll(".brand img").forEach(function (img) {
             img.src = data.settings.logoUrl;
           });
-          var iconLink = document.querySelector('link[rel="icon"]');
-          if (iconLink) iconLink.href = data.settings.logoUrl;
+          if (data.settings.logoUrl !== "assets/images/dirnex.JPG") {
+            var iconLink = document.querySelector('link[rel="icon"]');
+            if (iconLink) iconLink.href = data.settings.logoUrl;
+          }
         }
 
         applyImageSettings(data.settings);

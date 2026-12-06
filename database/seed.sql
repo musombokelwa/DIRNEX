@@ -89,14 +89,99 @@ INSERT INTO pages (id, title, slug, status, updated_at) VALUES
   ('contact', 'Contact & Devis', 'contact.html', 'Publiée', '30 nov. 2026');
 
 DELETE FROM services;
-INSERT INTO services (id, title, icon, category, description, image, active, link_url) VALUES
-  ('srv-1', 'Construction de bâtiments', 'fa-building', 'Gros œuvre', 'Construction résidentielle et commerciale avec des standards de qualité, sécurité et performance.', 'assets/images/exteri.jpg', 1, ''),
-  ('srv-2', 'Architecture & planification', 'fa-drafting-compass', 'Conception', 'Étude, conception et mise en cohérence des plans pour des projets optimisés et réalisables.', 'assets/images/1.jpg', 1, ''),
-  ('srv-3', 'Génie civil', 'fa-hard-hat', 'Structures', 'Travaux de fondations, structures et infrastructures avec contrôle rigoureux de la qualité.', 'assets/images/2.jpg', 1, ''),
-  ('srv-4', 'Rénovation & finitions', 'fa-paint-roller', 'Finitions', 'Modernisation et mise à niveau des espaces pour améliorer le confort, l’esthétique et la valeur.', 'assets/images/finition.jpg', 1, ''),
-  ('srv-5', 'Électricité', 'fa-bolt', 'Technique', 'Installation, mise aux normes et maintenance des circuits électriques pour un usage performant et sûr.', 'assets/images/electricite.jpg', 1, ''),
-  ('srv-6', 'Plomberie', 'fa-faucet', 'Technique', 'Installation et entretien des réseaux d’eau, de drainage et de chauffage pour un confort durable.', 'assets/images/plomberie.jpg', 1, ''),
-  ('srv-7', 'Solutions & Services Informatiques', 'fa-laptop-code', 'Informatique', 'Développement web, applications métiers, systèmes connectés et solutions digitales sur mesure réalisés par Josué Mus.', 'assets/images/1.jpg', 1, 'https://josue-mus.netlify.app/');
+INSERT INTO services (id, title, icon, category, description, image, active, link_url, points) VALUES
+  (
+    'srv-1',
+    'Construction de bâtiments',
+    'fa-building',
+    'Gros œuvre',
+    'Nous concevons et bâtissons des immeubles résidentiels, bureaux et locaux commerciaux solides, durables et conformes aux normes techniques les plus exigeantes.',
+    'assets/images/exteri.jpg',
+    1,
+    '',
+    'Étude de faisabilité technique, implantation et préparation rigoureuse du terrain
+Exécution maîtrisée du gros œuvre, maçonnerie, toiture et étanchéité
+Suivi quotidien du chantier, contrôle qualité des matériaux et livraison dans les délais'
+  ),
+  (
+    'srv-2',
+    'Architecture & planification',
+    'fa-drafting-compass',
+    'Conception',
+    'Chaque projet réussi commence par une conception intelligente : nous transformons vos idées en plans précis, fonctionnels, esthétiques et adaptés à votre budget.',
+    'assets/images/1.jpg',
+    1,
+    '',
+    'Conception architecturale, plans 2D/3D et optimisation intelligente des espaces
+Devis quantitatif détaillé, chiffrage transparent et calendrier d’exécution réaliste
+Coordination technique complète entre les lots avant et pendant les travaux'
+  ),
+  (
+    'srv-3',
+    'Génie civil',
+    'fa-hard-hat',
+    'Structures',
+    'Fondations profondes, ouvrages en béton armé et infrastructures techniques : nos ingénieurs garantissent la stabilité, la sécurité et la longévité de vos ouvrages.',
+    'assets/images/2.jpg',
+    1,
+    '',
+    'Terrassements, études de portance et dimensionnement des fondations
+Ouvrages en béton armé, dalles techniques, soutènements et voiries
+Contrôle structurel strict, essais de conformité et sécurité chantier'
+  ),
+  (
+    'srv-4',
+    'Rénovation & finitions',
+    'fa-paint-roller',
+    'Finitions',
+    'Modernisez, réhabilitez et valorisez vos bâtiments existants grâce à des finitions soignées, durables et pensées pour le confort au quotidien.',
+    'assets/images/finition.jpg',
+    1,
+    '',
+    'Réhabilitation complète intérieure et extérieure de maisons, bureaux et commerces
+Pose de revêtements, faux plafonds, menuiserie, peinture et éclairage architectural
+Amélioration de l’isolation thermique, acoustique et valorisation du patrimoine'
+  ),
+  (
+    'srv-5',
+    'Électricité',
+    'fa-bolt',
+    'Technique',
+    'Des installations électriques fiables, sécurisées et dimensionnées pour répondre aux besoins des habitations modernes, commerces et sites industriels.',
+    'assets/images/electricite.jpg',
+    1,
+    '',
+    'Câblage complet, armoires de distribution et tableaux électriques aux normes
+Systèmes de protection, mise à la terre, onduleurs et solutions de secours
+Diagnostic de pannes, maintenance préventive et mise en conformité'
+  ),
+  (
+    'srv-6',
+    'Plomberie',
+    'fa-faucet',
+    'Technique',
+    'Installation et entretien de réseaux hydrauliques, sanitaires et de drainage performants pour un confort durable sans fuites ni pannes.',
+    'assets/images/plomberie.jpg',
+    1,
+    '',
+    'Alimentation en eau potable, réseaux multicouches et équipements sanitaires complets
+Systèmes de pompage, surpresseurs, évacuation et traitement des eaux
+Dépannage rapide, étanchéité des circuits et maintenance régulière'
+  ),
+  (
+    'srv-7',
+    'Solutions & Services Informatiques',
+    'fa-laptop-code',
+    'Informatique',
+    'Pôle numérique piloté par Josué Mus : nous concevons des sites web professionnels, applications de gestion, systèmes connectés, tableaux de bord et architectures sécurisées pour digitaliser votre activité.',
+    'assets/images/info.jpeg',
+    1,
+    'https://josue-mus.netlify.app/',
+    'Sites web institutionnels et plateformes sur mesure rapides, modernes et adaptées mobile
+Applications métiers et tableaux de bord temps réel (gestion de clients, devis, stocks et chantiers)
+Systèmes API, bases de données fiables, hébergement cloud / Docker et automatisation des processus
+Sécurisation des accès, surveillance réseau, sauvegardes et accompagnement technique continu'
+  );
 
 DELETE FROM realisations;
 INSERT INTO realisations (id, title, category, location, year, image, status, summary) VALUES
@@ -146,6 +231,7 @@ INSERT INTO gallery (file, label) VALUES
   ('assets/images/finition.jpg', 'Rénovation et finitions'),
   ('assets/images/electricite.jpg', 'Installation électrique'),
   ('assets/images/plomberie.jpg', 'Réseaux de plomberie'),
+  ('assets/images/info.jpeg', 'Solutions & Services Informatiques'),
   ('assets/images/dirnex.JPG', 'Logo officiel DIRNEX');
 
 DELETE FROM site_visits;

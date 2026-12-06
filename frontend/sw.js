@@ -1,4 +1,4 @@
-const CACHE_NAME = "dirnex-pwa-v3";
+const CACHE_NAME = "dirnex-pwa-v4";
 const CORE_ASSETS = [
   "./",
   "index.html",
@@ -15,8 +15,11 @@ const CORE_ASSETS = [
   "js/index.js",
   "js/pwa.js",
   "manifest.webmanifest",
+  "assets/icons/favicon.png",
   "assets/icons/icon-192.png",
-  "assets/icons/icon-512.png"
+  "assets/icons/icon-512.png",
+  "assets/images/6.jpg",
+  "assets/images/info.jpeg"
 ];
 
 self.addEventListener("install", (event) => {

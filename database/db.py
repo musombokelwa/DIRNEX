@@ -171,6 +171,8 @@ class DirnexDatabase:
                 cols = {r[1] for r in conn.execute("PRAGMA table_info(services)").fetchall()}
                 if "link_url" not in cols:
                     conn.execute("ALTER TABLE services ADD COLUMN link_url TEXT NOT NULL DEFAULT ''")
+                if "points" not in cols:
+                    conn.execute("ALTER TABLE services ADD COLUMN points TEXT NOT NULL DEFAULT ''")
                 conn.commit()
             self._initialized = True
 
@@ -669,12 +671,13 @@ class DirnexDatabase:
         link_url = str(payload.get("linkUrl") or payload.get("link_url") or "").strip()
         if link_url and not (link_url.startswith("http://") or link_url.startswith("https://")):
             raise ValueError("Le lien externe doit commencer par http:// ou https://.")
+        points = str(payload.get("points") or "").strip()
         sid = f"srv-{int(time.time() * 1000)}"
         with self._lock:
             with self.connect() as conn:
                 conn.execute(
-                    "INSERT INTO services (id, title, icon, category, description, image, active, link_url) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
-                    (sid, title, str(payload.get("icon") or "fa-helmet-safety").strip(), category, description, str(payload.get("image") or "assets/images/1.jpg").strip(), link_url),
+                    "INSERT INTO services (id, title, icon, category, description, image, active, link_url, points) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                    (sid, title, str(payload.get("icon") or "fa-helmet-safety").strip(), category, description, str(payload.get("image") or "assets/images/1.jpg").strip(), link_url, points),
                 )
                 conn.commit()
         return sid
@@ -685,11 +688,12 @@ class DirnexDatabase:
             link_url = str(link_url).strip()
             if link_url and not (link_url.startswith("http://") or link_url.startswith("https://")):
                 raise ValueError("Le lien externe doit commencer par http:// ou https://.")
+        points = str(payload["points"]).strip() if "points" in payload and payload["points"] is not None else None
         with self._lock:
             with self.connect() as conn:
                 conn.execute(
-                    "UPDATE services SET title = COALESCE(?, title), category = COALESCE(?, category), description = COALESCE(?, description), icon = COALESCE(?, icon), image = COALESCE(?, image), link_url = COALESCE(?, link_url) WHERE id = ?",
-                    (payload.get("title"), payload.get("category"), payload.get("description"), payload.get("icon"), payload.get("image"), link_url, sid),
+                    "UPDATE services SET title = COALESCE(?, title), category = COALESCE(?, category), description = COALESCE(?, description), icon = COALESCE(?, icon), image = COALESCE(?, image), link_url = COALESCE(?, link_url), points = COALESCE(?, points) WHERE id = ?",
+                    (payload.get("title"), payload.get("category"), payload.get("description"), payload.get("icon"), payload.get("image"), link_url, points, sid),
                 )
                 conn.commit()
 
