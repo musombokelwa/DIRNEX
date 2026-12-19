@@ -15,6 +15,17 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#d4af37">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="canonical" href="https://dirnex.co/realisations">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DIRNEX">
+  <meta property="og:title" content="Réalisations | DIRNEX">
+  <meta property="og:description" content="Découvrez les réalisations DIRNEX : bâtiments résidentiels, immeubles commerciaux, génie civil, rénovation, électricité et plomberie en RDC.">
+  <meta property="og:url" content="https://dirnex.co/realisations">
+  <meta property="og:image" content="https://dirnex.co/assets/images/6.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"GeneralContractor","name":"DIRNEX","url":"https://dirnex.co/realisations","telephone":"+243904856530","description":"Réalisations de construction, rénovation et services techniques à Lubumbashi, RDC.","address":{"@type":"PostalAddress","addressLocality":"Lubumbashi","addressCountry":"CD"},"areaServed":"Lubumbashi, République Démocratique du Congo"}
+  </script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Aller au contenu principal</a>
@@ -123,8 +134,8 @@
     <div style="text-align:center;padding-bottom:14px;"><a href="admin.html" class="footer-admin-link">Connexion</a></div>
   </footer>
 
-  <script src="js/api-client.js"></script>
-  <script src="js/index.js"></script>
+  <script src="js/api-client.js?v=2"></script>
+  <script src="js/index.js?v=2"></script>
   <script>
     (async function () {
       const filtersEl = document.getElementById("realisationsFilters");
@@ -162,7 +173,7 @@
         filtersEl.innerHTML = categories
           .map(
             (cat) =>
-              `<button type="button" class="filter-btn ${cat === activeCategory ? "active" : ""}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+              `<button type="button" class="filter-btn ${cat === activeCategory ? "active" : ""}" data-cat="${escapeHtml(cat)}" role="tab" aria-selected="${cat === activeCategory ? "true" : "false"}">${escapeHtml(cat)}</button>`
           )
           .join("");
 
@@ -200,6 +211,6 @@
       render(itemsList);
     })();
   </script>
-  <script src="js/pwa.js"></script>
+  <script src="js/pwa.js?v=2"></script>
 </body>
 </html>

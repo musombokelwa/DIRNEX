@@ -12,5 +12,17 @@ services:
         value: "*"
       - key: DIRNEX_DB_PATH
         value: /app/database/dirnex.db
+      - key: SITE_URL
+        value: https://dirnex.co
       - key: SMTP_PORT
         value: "587"
+
+# Persistance Render (nécessite un plan payant — les disques ne sont pas dispo sur `free`) :
+# 1) passer `plan` à `starter` (ou supérieur),
+# 2) décommenter le bloc `disk` ci-dessous,
+# 3) définir en secrets : DIRNEX_KEK (32 octets base64/hex), CORS_ORIGINS exact,
+#    DIRNEX_DB_PATH=/var/data/dirnex.db et DIRNEX_UPLOAD_DIR=/var/data/uploads.
+# disk:
+#   name: dirnex-data
+#   mountPath: /var/data
+#   sizeGB: 5

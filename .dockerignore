@@ -6,7 +6,11 @@ __pycache__
 *.pyc
 *.pyo
 *.log
-database/dirnex.db-shm
-database/dirnex.db-wal
+database/dirnex.db
+*.db
+*.db-shm
+*.db-wal
+*.kek
+database/dirnex.kek
 frontend/assets/images/uploads/*
 !frontend/assets/images/uploads/.gitkeep

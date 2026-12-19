@@ -37,6 +37,8 @@ INSERT INTO cms_blocks (page_id, block_key, label, field_type, value, sort_order
   ('home', 'domainsHeading', 'Titre Domaines', 'text', 'Des corps de métier complémentaires réunis sous un même toit.', 9),
   ('home', 'ctaHeading', 'Titre Appel à l’action', 'text', 'Parlons de votre chantier, votre rénovation ou vos besoins techniques.', 10),
   ('home', 'ctaBtn', 'Bouton Appel à l’action', 'text', 'Demander un devis gratuit', 11),
+  ('home', 'aboutCard1Image', 'Image carte expertise', 'image', 'assets/images/1.jpg', 12),
+  ('home', 'aboutCard2Image', 'Image carte engagement', 'image', 'assets/images/5.jpg', 13),
 
   -- À PROPOS (about)
   ('about', 'heroTitle', 'Phrase d’accueil principale', 'text', 'Bienvenue chez DIRNEX, là où vos projets prennent vie.', 1),
@@ -45,6 +47,7 @@ INSERT INTO cms_blocks (page_id, block_key, label, field_type, value, sort_order
   ('about', 'aboutP2', 'Paragraphe 2', 'textarea', 'Notre approche repose sur l’écoute attentive de vos besoins, la maîtrise technique et le respect de vos délais. Chaque espace que nous bâtissons est conçu pour durer et valoriser votre patrimoine.', 4),
   ('about', 'aboutBtn', 'Bouton d’action', 'text', 'Parler à notre équipe', 5),
   ('about', 'valuesHeading', 'Titre Valeurs', 'text', 'Des engagements clairs pour un travail de confiance.', 6),
+  ('about', 'aboutImage', 'Image principale À propos', 'image', 'assets/images/dirnex.JPG', 7),
 
   -- SERVICES (services)
   ('services', 'heroTitle', 'Titre principal', 'text', 'Des services techniques complets, du gros œuvre aux finitions.', 1),
@@ -66,6 +69,10 @@ INSERT INTO cms_blocks (page_id, block_key, label, field_type, value, sort_order
   ('methode', 'step3Desc', 'Étape 3 — Description', 'textarea', 'Coordination des équipes sur le chantier, points d’avancement réguliers et respect des normes.', 8),
   ('methode', 'step4Title', 'Étape 4 — Titre', 'text', '4. Livraison & suivi après-vente', 9),
   ('methode', 'step4Desc', 'Étape 4 — Description', 'textarea', 'Réception des travaux avec vous, vérifications finales et accompagnement de maintenance.', 10),
+  ('methode', 'step1Image', 'Étape 1 — Image', 'image', 'assets/images/1.jpg', 11),
+  ('methode', 'step2Image', 'Étape 2 — Image', 'image', 'assets/images/2.jpg', 12),
+  ('methode', 'step3Image', 'Étape 3 — Image', 'image', 'assets/images/exteri.jpg', 13),
+  ('methode', 'step4Image', 'Étape 4 — Image', 'image', 'assets/images/finition.jpg', 14),
 
   -- ACTUALITÉS (actualites)
   ('actualites', 'heroTitle', 'Titre principal', 'text', 'Actualités, chantiers récents et retours de nos clients.', 1),

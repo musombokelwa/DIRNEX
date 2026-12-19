@@ -15,6 +15,17 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#d4af37">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="canonical" href="https://dirnex.co/about">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DIRNEX">
+  <meta property="og:title" content="À propos | DIRNEX">
+  <meta property="og:description" content="Bienvenue chez DIRNEX : votre partenaire pour la construction, la rénovation, l’électricité et la plomberie à Lubumbashi.">
+  <meta property="og:url" content="https://dirnex.co/about">
+  <meta property="og:image" content="https://dirnex.co/assets/images/6.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"GeneralContractor","name":"DIRNEX","url":"https://dirnex.co/about","telephone":"+243904856530","description":"Entreprise de construction, rénovation et solutions techniques à Lubumbashi, RDC.","address":{"@type":"PostalAddress","addressLocality":"Lubumbashi","addressCountry":"CD"},"areaServed":"Lubumbashi, République Démocratique du Congo"}
+  </script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Aller au contenu principal</a>
@@ -62,7 +73,7 @@
     <section class="content-section">
       <div class="container about-layout">
         <div class="about-image-block">
-          <img src="assets/images/dirnex.JPG" alt="DIRNEX à propos" decoding="async">
+          <img src="assets/images/dirnex.JPG" alt="DIRNEX à propos" decoding="async" data-cms-img="about.aboutImage">
         </div>
 
         <div class="about-text-block">
@@ -111,26 +122,26 @@
           <h2>Notre équipe pluridisciplinaire.</h2>
         </div>
         <div class="service-grid" id="teamGrid">
-          <article class="service-card">
-            <i class="fa-solid fa-user-tie"></i>
+          <article class="service-card team-card">
+            <span class="team-avatar" aria-hidden="true">JM</span>
             <h3>Josué Musombo</h3>
             <p style="font-weight:600;color:var(--color-brand-primary);margin-bottom:6px;">Directeur Technique</p>
             <p>Génie civil &amp; Coordination</p>
           </article>
-          <article class="service-card">
-            <i class="fa-solid fa-compass-drafting"></i>
+          <article class="service-card team-card">
+            <span class="team-avatar" aria-hidden="true">CI</span>
             <h3>Cédric Ilunga</h3>
             <p style="font-weight:600;color:var(--color-brand-primary);margin-bottom:6px;">Architecte Principal</p>
             <p>Conception &amp; Plans 3D</p>
           </article>
-          <article class="service-card">
-            <i class="fa-solid fa-helmet-safety"></i>
+          <article class="service-card team-card">
+            <span class="team-avatar" aria-hidden="true">NK</span>
             <h3>Nadia Kabongo</h3>
             <p style="font-weight:600;color:var(--color-brand-primary);margin-bottom:6px;">Cheffe de Chantier</p>
             <p>Finitions &amp; Contrôle qualité</p>
           </article>
-          <article class="service-card">
-            <i class="fa-solid fa-bolt"></i>
+          <article class="service-card team-card">
+            <span class="team-avatar" aria-hidden="true">EK</span>
             <h3>Emmanuel Kalala</h3>
             <p style="font-weight:600;color:var(--color-brand-primary);margin-bottom:6px;">Responsable Électricité</p>
             <p>Réseaux &amp; Sécurité</p>
@@ -179,8 +190,8 @@
     <div style="text-align:center;padding-bottom:14px;"><a href="admin.html" class="footer-admin-link">Connexion</a></div>
   </footer>
 
-  <script src="js/api-client.js"></script>
-  <script src="js/index.js"></script>
+  <script src="js/api-client.js?v=2"></script>
+  <script src="js/index.js?v=2"></script>
   <script>
     (async function () {
       var grid = document.getElementById("teamGrid");
@@ -192,10 +203,16 @@
         var esc = function (s) {
           return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         };
+        var initials = function (name) {
+          return String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join("") || "—";
+        };
         grid.innerHTML = team.map(function (m) {
+          var photo = m.image
+            ? '<img class="team-photo" src="' + esc(m.image) + '" alt="' + esc(m.name) + '" loading="lazy">'
+            : '<span class="team-avatar" aria-hidden="true">' + esc(initials(m.name)) + "</span>";
           return (
-            '<article class="service-card">' +
-            '<i class="fa-solid fa-user-gear" aria-hidden="true"></i>' +
+            '<article class="service-card team-card">' +
+            photo +
             "<h3>" + esc(m.name) + "</h3>" +
             '<p style="font-weight:600;color:var(--color-brand-primary);margin-bottom:6px;">' + esc(m.role) + "</p>" +
             "<p>" + esc(m.specialty) + "</p>" +
@@ -205,6 +222,6 @@
       } catch (e) { /* keep static fallback */ }
     })();
   </script>
-  <script src="js/pwa.js"></script>
+  <script src="js/pwa.js?v=2"></script>
 </body>
 </html>

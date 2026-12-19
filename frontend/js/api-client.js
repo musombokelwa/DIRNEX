@@ -67,6 +67,7 @@
       if (res.status === 401) setToken("");
       var err = new Error(json.error || "Erreur serveur (" + res.status + ")");
       err.status = res.status;
+      err.payload = json;
       throw err;
     }
     if (path === "/api/login" && json && json.token) {
@@ -132,6 +133,18 @@
     },
     recordVisit: function (page, visitorId) {
       return request("POST", "/api/visit", { page: page || "/", visitorId: visitorId || "" });
+    },
+    validateReviewCode: function (code) {
+      return request("POST", "/api/review/validate", { code: code || "" });
+    },
+    submitReview: function (payload) {
+      return request("POST", "/api/review/submit", payload || {});
+    },
+    createReviewCode: function (payload) {
+      return request("POST", "/api/review-codes", payload || {});
+    },
+    revokeReviewCode: function (id) {
+      return request("DELETE", "/api/review-codes/" + encodeURIComponent(id));
     },
     updateQuoteStatus: function (id, status) {
       return request("PATCH", "/api/quotes/" + encodeURIComponent(id), { status: status });

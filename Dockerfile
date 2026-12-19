@@ -7,11 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY requirements.txt ./
 COPY backend/ ./backend/
 COPY database/schema.sql database/seed.sql database/db.py ./database/
 COPY frontend/ ./frontend/
 
-RUN python3 -m py_compile backend/server.py backend/mailer.py database/db.py \
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python3 -m py_compile backend/server.py backend/mailer.py database/db.py \
     && mkdir -p /app/frontend/assets/images/uploads
 
 EXPOSE 8766

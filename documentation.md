@@ -122,6 +122,13 @@ Créés automatiquement par `_seed_default_users()` si la table `users` est vide
 
 > **Recommandation déploiement** : modifier immédiatement les mots de passe initiaux depuis l'interface Back-office (*Profil → Changer mon mot de passe* ou *Utilisateurs*) avant mise en production.
 
+### Sécurité appliquée
+- Les mots de passe sont **hachés** (PBKDF2-HMAC-SHA256, 600 000 itérations) ; jamais stockés ni chiffrés en clair. Les anciens hash `pbkdf2` à 120 000 itérations restent acceptés puis re-hachés au prochain login.
+- Après **5 échecs** de login, le compte est **bloqué 1 heure** (`login_attempts`) ; chaque échec incrémente le compteur et le succès le remet à zéro.
+- Les champs sensibles des devis (`client`, `contact_ref`, `budget`, `message`) sont chiffrés en **AES-256-GCM** avec un DEK par devis, lui-même enveloppé (wrapped) par la KEK (`DIRNEX_KEK`/`SECRET_KEY` ou `database/dirnex.kek`). Les anciennes lignes en clair restent lisibles.
+- Les routes sensibles (`/api/users`, `/api/settings`, `/api/reset`, purge corbeille) exigent le rôle `Administrateur` ; les autres routes admin exigent une session valide.
+- Les endpoints publics `/api/login`, `/api/quotes`, `/api/visit` sont rate-limités par IP ; CORS n'autorise les credentials que pour des origines explicitement listées.
+
 ---
 
 ## 3. Serveur Backend & API REST (`backend/`)
@@ -149,6 +156,8 @@ Créés automatiquement par `_seed_default_users()` si la table `users` est vide
 | `GET` | `/api/health` | Vérification état serveur + `SELECT 1` SQLite (`db.ping()`) | `200` / `500` |
 | `GET` | `/api/bootstrap` | Données publiques (paramètres publics, CMS, blocs `custom_*`, services actifs, réalisations, actualités publiées, équipe active, témoignages publiés, galerie) | `200` |
 | `POST` | `/api/visit` | Enregistre une visite (`visitorId`, `page`) et retourne `total` et `today` | `201` |
+| `POST` | `/api/review/validate` | Vérifie un code d'avis client (`code`) ; après 3 échecs le code est bloqué 1 h | `200` / `400` / `429` |
+| `POST` | `/api/review/submit` | Soumet un avis (`code`, `author`, `company`, `rating`, `quote`) → publié dans `testimonials` | `201` / `400` / `429` |
 | `POST` | `/api/quotes` | Crée un devis ou message (`type`, `client`, `email`, `phone`, `service`, `budget`, `message`), génère une notification et déclenche l'e-mail SMTP | `201` / `400` |
 | `POST` | `/api/login` | Authentifie (`username`, `password`) et émet le cookie `dirnex_session` (`HttpOnly`, `SameSite=Lax`, `+Secure` si HTTPS) | `200` / `401` |
 | `POST` | `/api/logout` | Supprime la session en base et expire le cookie | `200` |
@@ -175,6 +184,8 @@ Créés automatiquement par `_seed_default_users()` si la table `users` est vide
 | `POST` | `/api/quotes/<id>/reply` | Envoie une réponse par SMTP (`fromEmail`, `toEmail`, `subject`, `body`), l'enregistre dans `quote_replies` et passe le devis à `Traité` |
 | `PATCH` | `/api/notifications/read-all` | Marque toutes les notifications comme lues |
 | `POST` | `/api/gallery` · `DELETE` `/api/gallery` | Ajoute (upload base64 ou URL) ou retire un média de la galerie |
+| `POST` | `/api/review-codes` | Génère un code d'avis client + QR (`clientLabel`, `maxUses`) — session admin |
+| `DELETE` | `/api/review-codes/<id>` | Révoque un code d'avis client — session admin |
 | `DELETE` | `/api/<resource>/<id>` | Supprime un élément (`services`, `realisations`, `quotes`, `actualites`, `team`, `testimonials`, `users`, `notifications`) avec mise en corbeille pour les tables éligibles |
 | `POST` | `/api/trash/<id>/restore` | Restaure un élément depuis la corbeille vers sa table d'origine |
 | `DELETE` | `/api/trash/<id>` · `DELETE` `/api/trash` | Purge un élément de la corbeille ou vide toute la corbeille |
@@ -237,7 +248,7 @@ Comprend 14 vues accessibles depuis la barre latérale :
 ## 6. Installation, configuration & déploiement
 
 ### Prérequis
-- **Python 3.10+** (modules standard uniquement : `http.server`, `sqlite3`, `smtplib`, `gzip`, `hashlib`, `secrets`). Aucune installation `pip` n'est requise.
+- **Python 3.10+** et la dépendance `cryptography` (`pip install -r requirements.txt`). Le reste utilise les modules standard (`http.server`, `sqlite3`, `smtplib`, `gzip`, `hashlib`, `secrets`).
 
 ### Variables d'environnement supportées
 
@@ -246,6 +257,10 @@ Comprend 14 vues accessibles depuis la barre latérale :
 | `PORT` | `8766` | Port d'écoute HTTP |
 | `HOST` | `127.0.0.1` (ou `0.0.0.0` si `PORT` est défini) | Interface réseau d'écoute |
 | `DIRNEX_DB_PATH` (ou `DB_PATH`) | `database/dirnex.db` | Chemin vers le fichier SQLite (utile pour volume persistant en production) |
+| `DIRNEX_KEK` (ou `SECRET_KEY`) | *(vide)* | Clé principale 32 octets (base64 ou hex) pour chiffrer les champs sensibles des devis. Si absente, `database/dirnex.kek` est généré localement (à conserver sur volume persistant, jamais commité). |
+| `DIRNEX_UPLOAD_DIR` | `frontend/assets/images/uploads` | Dossier de stockage des images importées depuis l'admin (à pointer vers le disque persistant en production). |
+| `CORS_ORIGINS` | `*` | Origines autorisées séparées par des virgules. En production, fixer les domaines exacts (ex. `https://dirnex.co,https://www.dirnex.co`). |
+| `SITE_URL` (ou `PUBLIC_SITE_URL`) | `https://dirnex.co` | URL publique du site utilisée pour générer les liens et QR codes des codes d'avis clients. |
 | `SMTP_HOST` | *(vide)* | Serveur SMTP (ex. `smtp.gmail.com`) |
 | `SMTP_PORT` | `587` | Port SMTP (`465` pour SSL, `587` pour STARTTLS) |
 | `SMTP_USER` | *(vide)* | Identifiant / e-mail d'envoi SMTP |
@@ -262,9 +277,10 @@ python3 backend/server.py
 
 ### Déploiement en production (VPS, Docker, Render, Railway, Fly.io)
 1. Définir la commande de démarrage : `python3 backend/server.py`.
-2. Monter un volume persistant et pointer `DIRNEX_DB_PATH` vers ce volume (ex. `/data/dirnex.db`), ainsi que conserver le dossier `frontend/assets/images/uploads/` si des images sont importées depuis l'admin.
-3. Configurer le healthcheck sur `GET /api/health` (attend `200 OK` avec `{"status": "ok", "database": "sqlite", "engine": "python"}`).
-4. Configurer les variables `SMTP_*` pour activer l'envoi réel des e-mails.
+2. Monter un volume/disque persistant et pointer `DIRNEX_DB_PATH` (ex. `/var/data/dirnex.db`) et `DIRNEX_UPLOAD_DIR` (ex. `/var/data/uploads`) vers ce disque, afin de conserver la base SQLite, les images importées et les DEK wrappés. Sur Render, les disques exigent un plan payant : voir le bloc commenté dans `render.yaml`.
+3. Définir `DIRNEX_KEK` en secret (32 octets base64/hex) pour ne pas dépendre du fichier `database/dirnex.kek` éphémère.
+4. Configurer le healthcheck sur `GET /api/health` (attend `200 OK` avec `{"status": "ok", "database": "sqlite", "engine": "python"}`).
+5. Configurer les variables `SMTP_*` pour activer l'envoi réel des e-mails ; sans elles le système reste en mode `saved_only`.
 
 ---
 
@@ -288,4 +304,5 @@ Pour mener une évaluation complète du système en environnement de test ou de 
    - Tester l'ajout d'une image dans la **Galerie photos** et la mise à jour d'un paramètre global dans **Paramètres**.
 4. **Validation technique automatisée** :
    - Compilation Python : `python3 -m py_compile backend/server.py backend/mailer.py database/db.py`
+   - Tests sécurité (stdlib) : `python3 tests/test_dirnex_security.py`
    - Validation syntaxe JS (si Node.js est présent) : `node --check frontend/js/*.js frontend/THEMES/theme-manager.js frontend/sw.js`

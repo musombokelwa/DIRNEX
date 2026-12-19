@@ -74,6 +74,22 @@
 
 * {
   box-sizing: border-box;
+}
+
+body {
+  user-select: text;
+}
+
+button,
+.btn,
+.filter-btn,
+.link-arrow,
+.site-nav a,
+.hamburger,
+.footer-admin-link,
+.theme-selector-btn,
+.theme-choice-card,
+.skip-link {
   user-select: none;
 }
 
@@ -1187,4 +1203,487 @@ img {
 :focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
+}
+
+/* Motion system — transform/opacity only */
+@keyframes heroIn {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes revealIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mediaIn {
+  from { opacity: 0; transform: scale(1.035); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes iconBob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(2deg); }
+}
+
+@keyframes iconBuild {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.06); }
+}
+
+@keyframes iconFlow {
+  0%, 100% { transform: translateX(0); opacity: 0.85; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+@keyframes iconDraft {
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  50% { transform: rotate(4deg) translateY(-3px); }
+}
+
+@keyframes iconPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes iconSupport {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes envelopeReceive {
+  0% { opacity: 0; transform: translateY(-26px) scale(0.86); }
+  60% { opacity: 1; transform: translateY(4px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes envelopeFly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+  55% { opacity: 1; transform: translate(34vw, -22vh) rotate(14deg) scale(1.08); }
+  100% { opacity: 0; transform: translate(72vw, -48vh) rotate(28deg) scale(0.9); }
+}
+
+@keyframes quoteShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes checkPop {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes trailFade {
+  from { opacity: 0.55; transform: scaleX(0.2); }
+  to { opacity: 0; transform: scaleX(1); }
+}
+
+.hero-copy > *,
+.page-hero .container > * {
+  animation: heroIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero-copy > *:nth-child(2) { animation-delay: 0.08s; }
+.hero-copy > *:nth-child(3) { animation-delay: 0.16s; }
+.hero-copy > *:nth-child(4) { animation-delay: 0.24s; }
+.page-hero .container > *:nth-child(2) { animation-delay: 0.1s; }
+.page-hero .container > *:nth-child(3) { animation-delay: 0.2s; }
+
+.reveal-ready {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.reveal-ready.in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-ready.in-view .service-media img,
+.reveal-ready.in-view > img {
+  animation: mediaIn 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.card-grid .card,
+.service-grid .service-card,
+.service-showcase .service-feature,
+#homeServicesGrid .service-card,
+#homeRealisationsGrid .card,
+#realisationsGrid .card,
+#newsGrid .card,
+#testimonialsGrid .card,
+#dirnexCustomBlocks .card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, opacity 0.6s ease;
+}
+
+.service-card i,
+.feature-strip-item i {
+  animation: iconBob 3.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.service-card i { color: var(--color-icon); }
+.feature-strip-item i { color: var(--color-icon); }
+
+.motion-build i { animation-name: iconBuild; animation-duration: 2.8s; }
+.motion-civil i { animation-name: iconBuild; animation-duration: 3.4s; }
+.motion-arch i { animation-name: iconDraft; animation-duration: 3.6s; }
+.motion-renov i { animation-name: iconDraft; animation-duration: 3s; }
+.motion-elec i,
+.motion-plumb i { animation-name: iconFlow; animation-duration: 2.4s; }
+.motion-it i { animation-name: iconPulse; animation-duration: 2.6s; }
+.motion-support i { animation-name: iconSupport; animation-duration: 2.9s; }
+
+.service-feature .service-media img {
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.service-feature:hover .service-media img,
+.card:hover img {
+  transform: scale(1.035);
+}
+
+.contact-form-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.quote-motion {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: color-mix(in srgb, var(--surface-card) 88%, transparent);
+  backdrop-filter: blur(3px);
+  border-radius: inherit;
+  padding: 24px;
+  text-align: center;
+}
+
+.quote-envelope {
+  width: 74px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  color: var(--color-brand-primary);
+  font-size: 2rem;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+  animation: envelopeReceive 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.quote-motion.sending .quote-envelope {
+  animation: envelopeFly 1.05s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+
+.quote-motion.error .quote-envelope {
+  animation: quoteShake 0.55s ease;
+}
+
+.quote-trail {
+  width: 120px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--color-brand-primary), transparent);
+  opacity: 0;
+}
+
+.quote-motion.sending .quote-trail {
+  animation: trailFade 1s ease-out forwards;
+}
+
+.quote-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.quote-step {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.25s ease;
+}
+
+.quote-step.active {
+  color: var(--text-on-dark);
+  background: var(--color-brand-primary);
+  border-color: var(--color-brand-primary);
+}
+
+.quote-step.done {
+  color: var(--status-success);
+  border-color: var(--status-success-border);
+  background: var(--status-success-bg);
+}
+
+.quote-status {
+  min-height: 1.4em;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.quote-check {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: none;
+  place-items: center;
+  color: var(--status-success);
+  background: var(--status-success-bg);
+  border: 1px solid var(--status-success-border);
+  font-size: 1rem;
+}
+
+.quote-motion.sent .quote-check {
+  display: grid;
+  animation: checkPop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gridDrift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(56px, 56px, 0); }
+}
+
+@keyframes heroSweep {
+  0% { left: -45%; }
+  55% { left: 125%; }
+  100% { left: 125%; }
+}
+
+@keyframes pageLine {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes navDrop {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes statPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes shineSweep {
+  from { transform: translateX(-130%) skewX(-18deg); }
+  to { transform: translateX(230%) skewX(-18deg); }
+}
+
+body {
+  animation: pageIn 0.45s ease both;
+}
+
+.site-header {
+  transition: box-shadow 0.3s ease;
+}
+
+.site-header.is-scrolled {
+  box-shadow: 0 12px 32px rgba(13, 27, 42, 0.16);
+}
+
+.site-nav.active {
+  animation: navDrop 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+  animation: gridDrift 16s linear infinite;
+  pointer-events: none;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  width: 34%;
+  left: -45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13), transparent);
+  transform: skewX(-18deg);
+  animation: heroSweep 7.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hero-inner,
+.hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.page-hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.page-hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--color-brand-primary), transparent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: pageLine 0.9s 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+.page-hero .container {
+  position: relative;
+  z-index: 1;
+}
+
+.card {
+  position: relative;
+}
+
+.card::after,
+.service-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  left: -60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+  transform: skewX(-18deg);
+  transition: left 0.75s ease;
+  pointer-events: none;
+}
+
+.service-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.card:hover::after,
+.service-card:hover::after {
+  left: 135%;
+}
+
+.service-card i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: var(--color-brand-primary-soft);
+  font-size: 1.55rem;
+  margin-bottom: 1rem;
+}
+
+.reveal-ready.in-view .service-copy > * {
+  animation: heroIn 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.reveal-ready.in-view .service-copy > *:nth-child(2) { animation-delay: 0.08s; }
+.reveal-ready.in-view .service-copy > *:nth-child(3) { animation-delay: 0.16s; }
+.reveal-ready.in-view .service-copy > *:nth-child(4) { animation-delay: 0.24s; }
+.reveal-ready.in-view .service-copy > *:nth-child(5) { animation-delay: 0.32s; }
+
+.stat-box.in-view strong {
+  animation: statPop 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.filter-btn {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.filter-btn:hover {
+  transform: translateY(-2px);
+}
+
+.filter-btn.active {
+  box-shadow: 0 10px 22px rgba(13, 27, 42, 0.12);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.team-card {
+  text-align: center;
+}
+
+.team-photo {
+  display: block;
+  width: min(72%, 180px);
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  border: 3px solid var(--color-brand-primary);
+  background: var(--surface-alt, rgba(148, 163, 184, 0.14));
+}
+
+.team-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(72%, 180px);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  background: var(--color-brand-primary);
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  letter-spacing: 0.04em;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+.review-qr svg {
+  display: block;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal-ready { opacity: 1; transform: none; }
+  .hero-copy > *, .page-hero .container > * { animation: none; }
 }

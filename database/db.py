@@ -1,6 +1,7 @@
 """Object-Oriented SQLite Database, Domain Models, Auth & CMS Layer for DIRNEX."""
 
 from dataclasses import dataclass
+import base64
 import datetime
 import hashlib
 import hmac
@@ -11,12 +12,105 @@ import sqlite3
 import threading
 import time
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 DB_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DIRNEX_DB_PATH") or os.environ.get("DB_PATH") or os.path.join(DB_DIR, "dirnex.db")
 SCHEMA_PATH = os.path.join(DB_DIR, "schema.sql")
 SEED_PATH = os.path.join(DB_DIR, "seed.sql")
 
 SESSION_TTL_SECONDS = 60 * 60 * 12  # 12 hours
+PBKDF2_ITERATIONS = 600_000
+LEGACY_PBKDF2_ITERATIONS = 120_000
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_SECONDS = 60 * 60
+_kek_cache = None
+_kek_path = os.path.join(DB_DIR, "dirnex.kek")
+
+
+def _b64e(raw):
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _b64d(data):
+    return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
+
+
+def _load_kek():
+    global _kek_cache
+    if _kek_cache is not None:
+        return _kek_cache
+    raw = os.environ.get("DIRNEX_KEK") or os.environ.get("DIRNEX_SECRET_KEY") or os.environ.get("SECRET_KEY") or ""
+    raw = raw.strip()
+    if raw:
+        try:
+            decoded = base64.b64decode(raw, validate=True)
+            if len(decoded) == 32:
+                _kek_cache = decoded
+                return _kek_cache
+        except Exception:
+            pass
+        try:
+            decoded = bytes.fromhex(raw)
+            if len(decoded) == 32:
+                _kek_cache = decoded
+                return _kek_cache
+        except Exception:
+            pass
+        _kek_cache = hashlib.sha256(raw.encode("utf-8")).digest()
+        return _kek_cache
+    if os.path.exists(_kek_path):
+        with open(_kek_path, "rb") as f:
+            _kek_cache = f.read()
+        if len(_kek_cache) != 32:
+            raise RuntimeError("Fichier KEK invalide.")
+        return _kek_cache
+    _kek_cache = secrets.token_bytes(32)
+    fd = os.open(_kek_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, _kek_cache)
+    finally:
+        os.close(fd)
+    return _kek_cache
+
+
+def wrap_dek(dek):
+    nonce = secrets.token_bytes(12)
+    ct = AESGCM(_load_kek()).encrypt(nonce, dek, None)
+    return f"dek:v1.{_b64e(nonce)}.{_b64e(ct)}"
+
+
+def unwrap_dek(token):
+    parts = str(token or "").split(".")
+    if len(parts) != 3 or parts[0] != "dek:v1":
+        raise ValueError("DEK enveloppé invalide.")
+    nonce = _b64d(parts[1])
+    ct = _b64d(parts[2])
+    return AESGCM(_load_kek()).decrypt(nonce, ct, None)
+
+
+def new_dek():
+    return secrets.token_bytes(32)
+
+
+def encrypt_field(dek, plaintext):
+    nonce = secrets.token_bytes(12)
+    ct = AESGCM(dek).encrypt(nonce, str(plaintext or "").encode("utf-8"), None)
+    return f"enc:v1.{_b64e(nonce)}.{_b64e(ct)}"
+
+
+def decrypt_field(dek, token):
+    parts = str(token or "").split(".")
+    if len(parts) != 3 or parts[0] != "enc:v1":
+        return token
+    nonce = _b64d(parts[1])
+    ct = _b64d(parts[2])
+    return AESGCM(dek).decrypt(nonce, ct, None).decode("utf-8")
+
+
+def is_encrypted_value(value):
+    return str(value or "").startswith("enc:v1.")
+
 
 MONTHS_FR = [
     "jan.", "fév.", "mars", "avr.", "mai", "juin",
@@ -112,22 +206,39 @@ class DirnexDatabase:
         return conn
 
     @staticmethod
-    def hash_password(password, salt=None):
+    def hash_password(password, salt=None, iterations=PBKDF2_ITERATIONS):
         if not salt:
             salt = secrets.token_hex(16)
-        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
-        return f"pbkdf2${salt}${dk.hex()}"
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations)
+        return f"pbkdf2-sha256${iterations}${salt}${dk.hex()}"
+
+    @staticmethod
+    def _parse_password_hash(stored_hash):
+        parts = str(stored_hash or "").split("$")
+        if len(parts) == 4 and parts[0] == "pbkdf2-sha256":
+            return "pbkdf2-sha256", int(parts[1]), parts[2], parts[3]
+        if len(parts) == 3 and parts[0] == "pbkdf2":
+            return "pbkdf2", LEGACY_PBKDF2_ITERATIONS, parts[1], parts[2]
+        raise ValueError("Format de hash invalide.")
 
     @classmethod
     def verify_password(cls, password, stored_hash):
         try:
-            scheme, salt, hex_digest = stored_hash.split("$", 2)
-            if scheme != "pbkdf2":
+            scheme, iterations, salt, hex_digest = cls._parse_password_hash(stored_hash)
+            if scheme not in {"pbkdf2", "pbkdf2-sha256"}:
                 return False
-            candidate = cls.hash_password(password, salt=salt).split("$", 2)[2]
+            candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations).hex()
             return hmac.compare_digest(candidate, hex_digest)
         except Exception:
             return False
+
+    @classmethod
+    def password_needs_rehash(cls, stored_hash):
+        try:
+            _, iterations, _, _ = cls._parse_password_hash(stored_hash)
+            return iterations < PBKDF2_ITERATIONS
+        except Exception:
+            return True
 
     def _seed_default_users(self, conn):
         defaults = [
@@ -154,7 +265,7 @@ class DirnexDatabase:
             with self.connect() as conn:
                 conn.execute("PRAGMA journal_mode=WAL")
                 if force_seed:
-                    for tbl in ("sessions", "notifications", "users", "testimonials", "team", "quotes", "quote_replies", "actualites", "realisations", "services", "pages", "cms_blocks", "settings", "gallery", "site_visits", "trash"):
+                    for tbl in ("sessions", "notifications", "users", "testimonials", "team", "quotes", "quote_replies", "actualites", "realisations", "services", "pages", "cms_blocks", "settings", "gallery", "site_visits", "trash", "login_attempts"):
                         conn.execute(f"DROP TABLE IF EXISTS {tbl}")
                 with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
                     conn.executescript(f.read())
@@ -173,6 +284,27 @@ class DirnexDatabase:
                     conn.execute("ALTER TABLE services ADD COLUMN link_url TEXT NOT NULL DEFAULT ''")
                 if "points" not in cols:
                     conn.execute("ALTER TABLE services ADD COLUMN points TEXT NOT NULL DEFAULT ''")
+                team_cols = {r[1] for r in conn.execute("PRAGMA table_info(team)").fetchall()}
+                if "image" not in team_cols:
+                    conn.execute("ALTER TABLE team ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+                for table in ("quotes", "quote_replies"):
+                    tcols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+                    if "dek_wrapped" not in tcols:
+                        conn.execute(f"ALTER TABLE {table} ADD COLUMN dek_wrapped TEXT")
+                cms_defaults = [
+                    ("home", "aboutCard1Image", "Image carte expertise", "image", "assets/images/1.jpg", 12),
+                    ("home", "aboutCard2Image", "Image carte engagement", "image", "assets/images/5.jpg", 13),
+                    ("about", "aboutImage", "Image principale À propos", "image", "assets/images/dirnex.JPG", 7),
+                    ("methode", "step1Image", "Étape 1 — Image", "image", "assets/images/1.jpg", 11),
+                    ("methode", "step2Image", "Étape 2 — Image", "image", "assets/images/2.jpg", 12),
+                    ("methode", "step3Image", "Étape 3 — Image", "image", "assets/images/exteri.jpg", 13),
+                    ("methode", "step4Image", "Étape 4 — Image", "image", "assets/images/finition.jpg", 14),
+                ]
+                for pid, key, label, ftype, val, order in cms_defaults:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO cms_blocks (page_id, block_key, label, field_type, value, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+                        (pid, key, label, ftype, val, order),
+                    )
                 conn.commit()
             self._initialized = True
 
@@ -272,6 +404,7 @@ class DirnexDatabase:
             for item in notifications:
                 item["read"] = bool(item["read"])
             users = self._rows(conn, "SELECT id, username, name, role, status FROM users")
+            review_codes = self.list_review_codes()
             pages = [
                 {
                     "id": p["id"],
@@ -282,13 +415,15 @@ class DirnexDatabase:
                 }
                 for p in self._rows(conn, "SELECT * FROM pages")
             ]
-            quotes = self._rows(conn, "SELECT * FROM quotes ORDER BY rowid DESC")
-            replies_rows = self._rows(conn, "SELECT * FROM quote_replies ORDER BY id DESC")
+            replies_rows = [self._decrypt_reply_dict(r) for r in self._rows(conn, "SELECT * FROM quote_replies ORDER BY id DESC")]
             replies_by_qid = {}
             for rr in replies_rows:
                 replies_by_qid.setdefault(rr["quote_id"], []).append(rr)
-            for q in quotes:
+            quotes = []
+            for q in self._rows(conn, "SELECT * FROM quotes ORDER BY rowid DESC"):
+                q = self._decrypt_quote_dict(q)
                 q["replies"] = replies_by_qid.get(q["id"], [])
+                quotes.append(q)
             return {
                 "settings": self._load_settings(conn, include_private=True),
                 "cms": cms_map,
@@ -303,6 +438,7 @@ class DirnexDatabase:
                 "users": users,
                 "notifications": notifications,
                 "gallery": self._rows(conn, "SELECT * FROM gallery"),
+                "reviewCodes": review_codes,
                 "analytics": self._build_analytics(conn),
                 "trash": self._get_trash(conn),
             }
@@ -449,6 +585,9 @@ class DirnexDatabase:
             ).fetchone()
             if not row or not self.verify_password(password, row["password_hash"]):
                 return None
+            if self.password_needs_rehash(row["password_hash"]):
+                conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (self.hash_password(password), row["id"]))
+                conn.commit()
             return {
                 "id": row["id"],
                 "username": row["username"],
@@ -501,6 +640,199 @@ class DirnexDatabase:
         with self._lock:
             with self.connect() as conn:
                 conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                conn.commit()
+
+    def login_lock_status(self, username):
+        self.init_db()
+        key = str(username or "").strip().lower()
+        now = int(time.time())
+        with self.connect() as conn:
+            row = conn.execute("SELECT failed_count, locked_until FROM login_attempts WHERE username = ?", (key,)).fetchone()
+        if not row:
+            return {"locked": False, "failed_count": 0, "retry_after": 0}
+        locked_until = int(row["locked_until"] or 0)
+        locked = locked_until > now
+        return {"locked": locked, "failed_count": int(row["failed_count"] or 0), "retry_after": max(0, locked_until - now)}
+
+    def record_login_failure(self, username):
+        self.init_db()
+        key = str(username or "").strip().lower() or "unknown"
+        now = int(time.time())
+        with self._lock:
+            with self.connect() as conn:
+                row = conn.execute("SELECT failed_count, locked_until FROM login_attempts WHERE username = ?", (key,)).fetchone()
+                failed = int(row["failed_count"] or 0) + 1 if row else 1
+                locked_until = int(row["locked_until"] or 0) if row else 0
+                if failed >= LOGIN_MAX_FAILURES:
+                    locked_until = max(locked_until, now + LOGIN_LOCK_SECONDS)
+                conn.execute(
+                    "INSERT INTO login_attempts (username, failed_count, locked_until, updated_at) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT(username) DO UPDATE SET failed_count = excluded.failed_count, locked_until = excluded.locked_until, updated_at = excluded.updated_at",
+                    (key, failed, locked_until, now),
+                )
+                conn.commit()
+        return self.login_lock_status(key)
+
+    def clear_login_failures(self, username):
+        self.init_db()
+        key = str(username or "").strip().lower()
+        if not key:
+            return
+        with self._lock:
+            with self.connect() as conn:
+                conn.execute("DELETE FROM login_attempts WHERE username = ?", (key,))
+                conn.commit()
+
+    @staticmethod
+    def _norm_review_code(code):
+        return "".join(ch for ch in str(code or "").upper() if ch.isalnum() or ch == "-").strip("-")[:48]
+
+    def review_attempt_status(self, code):
+        self.init_db()
+        key = self._norm_review_code(code)
+        now = int(time.time())
+        with self.connect() as conn:
+            row = conn.execute("SELECT failed_count, locked_until FROM review_attempts WHERE code = ?", (key,)).fetchone()
+        if not row:
+            return {"locked": False, "failed_count": 0, "retry_after": 0, "attempts_left": 3}
+        locked_until = int(row["locked_until"] or 0)
+        locked = locked_until > now
+        failed = int(row["failed_count"] or 0)
+        return {
+            "locked": locked,
+            "failed_count": failed,
+            "retry_after": max(0, locked_until - now),
+            "attempts_left": max(0, 3 - failed),
+        }
+
+    def record_review_failure(self, code):
+        self.init_db()
+        key = self._norm_review_code(code) or "unknown"
+        now = int(time.time())
+        with self._lock:
+            with self.connect() as conn:
+                row = conn.execute("SELECT failed_count, locked_until FROM review_attempts WHERE code = ?", (key,)).fetchone()
+                failed = int(row["failed_count"] or 0) + 1 if row else 1
+                locked_until = int(row["locked_until"] or 0) if row else 0
+                if failed >= 3:
+                    locked_until = max(locked_until, now + LOGIN_LOCK_SECONDS)
+                conn.execute(
+                    "INSERT INTO review_attempts (code, failed_count, locked_until, updated_at) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT(code) DO UPDATE SET failed_count = excluded.failed_count, locked_until = excluded.locked_until, updated_at = excluded.updated_at",
+                    (key, failed, locked_until, now),
+                )
+                conn.commit()
+        return self.review_attempt_status(key)
+
+    def clear_review_attempts(self, code):
+        self.init_db()
+        key = self._norm_review_code(code)
+        if not key:
+            return
+        with self._lock:
+            with self.connect() as conn:
+                conn.execute("DELETE FROM review_attempts WHERE code = ?", (key,))
+                conn.commit()
+
+    def create_review_code(self, payload):
+        self.init_db()
+        label = str(payload.get("clientLabel") or payload.get("label") or "").strip()[:120]
+        try:
+            max_uses = max(1, min(20, int(payload.get("maxUses") or 1)))
+        except Exception:
+            max_uses = 1
+        rid = f"rv-{int(time.time() * 1000)}-{secrets.token_hex(2)}"
+        code = self._norm_review_code(payload.get("code")) or f"DIRNEX-{secrets.token_hex(3).upper()}-{secrets.token_hex(2).upper()}"
+        now = int(time.time())
+        with self._lock:
+            with self.connect() as conn:
+                for _ in range(5):
+                    try:
+                        conn.execute(
+                            "INSERT INTO review_codes (id, code, client_label, max_uses, uses, status, review_url, qr_svg, created_at, created_ts) VALUES (?, ?, ?, ?, 0, 'Actif', '', '', ?, ?)",
+                            (rid, code, label, max_uses, _today_fr(), now),
+                        )
+                        conn.commit()
+                        break
+                    except sqlite3.IntegrityError:
+                        if _ == 4:
+                            raise
+                        code = f"DIRNEX-{secrets.token_hex(3).upper()}-{secrets.token_hex(2).upper()}"
+                        rid = f"rv-{int(time.time() * 1000)}-{secrets.token_hex(2)}"
+        return {"id": rid, "code": code, "clientLabel": label, "maxUses": max_uses}
+
+    def list_review_codes(self):
+        self.init_db()
+        with self.connect() as conn:
+            rows = self._rows(conn, "SELECT * FROM review_codes ORDER BY created_ts DESC")
+        for r in rows:
+            r["uses"] = int(r.get("uses") or 0)
+            r["maxUses"] = int(r.get("max_uses") or 1)
+            r["clientLabel"] = r.get("client_label") or ""
+            r["reviewUrl"] = r.get("review_url") or ""
+            r["qrSvg"] = r.get("qr_svg") or ""
+            r["status"] = r.get("status") or "Actif"
+        return rows
+
+    def revoke_review_code(self, rid):
+        self.init_db()
+        with self._lock:
+            with self.connect() as conn:
+                conn.execute("UPDATE review_codes SET status = 'Révoqué' WHERE id = ?", (rid,))
+                conn.commit()
+
+    def validate_review_code(self, code):
+        self.init_db()
+        key = self._norm_review_code(code)
+        status = self.review_attempt_status(key)
+        if status["locked"]:
+            return {"ok": False, "locked": True, "error": "Trop d'essais. Réessayez plus tard.", "retryAfter": status["retry_after"]}
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM review_codes WHERE code = ?", (key,)).fetchone()
+        if not row or row["status"] != "Actif" or int(row["uses"] or 0) >= int(row["max_uses"] or 1):
+            fail = self.record_review_failure(key)
+            return {
+                "ok": False,
+                "locked": fail["locked"],
+                "error": "Code invalide ou déjà utilisé.",
+                "attemptsLeft": fail["attempts_left"],
+                "retryAfter": fail["retry_after"],
+            }
+        self.clear_review_attempts(key)
+        return {"ok": True, "code": key, "clientLabel": row["client_label"] or ""}
+
+    def submit_review(self, payload):
+        self.init_db()
+        check = self.validate_review_code(payload.get("code"))
+        if not check.get("ok"):
+            return check
+        author = str(payload.get("author") or "").strip()
+        company = str(payload.get("company") or "").strip()
+        quote = str(payload.get("quote") or "").strip()
+        if not author or not company or not quote:
+            raise ValueError("Nom, projet et avis sont obligatoires.")
+        try:
+            rating = max(1, min(5, int(payload.get("rating", 5))))
+        except Exception:
+            rating = 5
+        tsid = f"test-{int(time.time() * 1000)}"
+        with self._lock:
+            with self.connect() as conn:
+                conn.execute(
+                    "INSERT INTO testimonials (id, author, company, rating, published, quote) VALUES (?, ?, ?, ?, 1, ?)",
+                    (tsid, author, company, rating, quote),
+                )
+                conn.execute("UPDATE review_codes SET uses = uses + 1, status = 'Utilisé' WHERE code = ?", (check["code"],))
+                conn.commit()
+        return {"ok": True, "id": tsid}
+
+    def set_review_code_presentation(self, rid, review_url, qr_svg):
+        with self._lock:
+            with self.connect() as conn:
+                conn.execute(
+                    "UPDATE review_codes SET review_url = ?, qr_svg = ? WHERE id = ?",
+                    (str(review_url or ""), str(qr_svg or ""), rid),
+                )
                 conn.commit()
 
     def change_own_password(self, user_id, current_password, new_password):
@@ -635,13 +967,27 @@ class DirnexDatabase:
             with self.connect() as conn:
                 qid = self._next_quote_id(conn)
                 quote = MessageQuote.from_payload(qid, payload)
+                dek = new_dek()
+                wrapped_dek = wrap_dek(dek)
+                client_plain = quote.client
+                service_plain = quote.service
                 conn.execute(
-                    "INSERT INTO quotes (id, client, contact_ref, service, date, status, budget, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (quote.id, quote.client, quote.contact_ref, quote.service, quote.date, quote.status, quote.budget, quote.message),
+                    "INSERT INTO quotes (id, client, contact_ref, service, date, status, budget, message, dek_wrapped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        quote.id,
+                        encrypt_field(dek, quote.client),
+                        encrypt_field(dek, quote.contact_ref),
+                        quote.service,
+                        quote.date,
+                        quote.status,
+                        encrypt_field(dek, quote.budget),
+                        encrypt_field(dek, quote.message),
+                        wrapped_dek,
+                    ),
                 )
                 conn.execute(
                     "INSERT INTO notifications (id, title, detail, time, read) VALUES (?, ?, ?, ?, 0)",
-                    (f"notif-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "Nouveau message / devis", f"{quote.client} — {quote.service}", "À l'instant"),
+                    (f"notif-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "Nouveau message / devis", f"{client_plain} — {service_plain}", "À l'instant"),
                 )
                 conn.commit()
                 return quote
@@ -653,11 +999,12 @@ class DirnexDatabase:
                 conn.commit()
 
     def add_quote_reply(self, quote_id, from_email, to_email, subject, body, mail_status):
+        dek = new_dek()
         with self._lock:
             with self.connect() as conn:
                 conn.execute(
-                    "INSERT INTO quote_replies (quote_id, from_email, to_email, subject, body, mail_status, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (quote_id, from_email, to_email, subject, body, mail_status, _today_fr()),
+                    "INSERT INTO quote_replies (quote_id, from_email, to_email, subject, body, mail_status, sent_at, dek_wrapped) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (quote_id, from_email, to_email, encrypt_field(dek, subject), encrypt_field(dek, body), mail_status, _today_fr(), wrap_dek(dek)),
                 )
                 conn.execute("UPDATE quotes SET status = 'Traité' WHERE id = ?", (quote_id,))
                 conn.commit()
@@ -752,24 +1099,26 @@ class DirnexDatabase:
         name = str(payload.get("name") or "").strip()
         role = str(payload.get("role") or "").strip()
         specialty = str(payload.get("specialty") or "").strip()
+        image = str(payload.get("image") or "").strip()
         if not name or not role or not specialty:
             raise ValueError("Nom, poste et spécialité sont obligatoires.")
         tid = f"tm-{int(time.time() * 1000)}"
         with self._lock:
             with self.connect() as conn:
                 conn.execute(
-                    "INSERT INTO team (id, name, role, specialty, status) VALUES (?, ?, ?, ?, 'Actif')",
-                    (tid, name, role, specialty),
+                    "INSERT INTO team (id, name, role, specialty, image, status) VALUES (?, ?, ?, ?, ?, 'Actif')",
+                    (tid, name, role, specialty, image),
                 )
                 conn.commit()
         return tid
 
     def update_team_member(self, tid, payload):
+        image = str(payload["image"]).strip() if "image" in payload and payload["image"] is not None else None
         with self._lock:
             with self.connect() as conn:
                 conn.execute(
-                    "UPDATE team SET name = COALESCE(?, name), role = COALESCE(?, role), specialty = COALESCE(?, specialty), status = COALESCE(?, status) WHERE id = ?",
-                    (payload.get("name"), payload.get("role"), payload.get("specialty"), payload.get("status"), tid),
+                    "UPDATE team SET name = COALESCE(?, name), role = COALESCE(?, role), specialty = COALESCE(?, specialty), image = COALESCE(?, image), status = COALESCE(?, status) WHERE id = ?",
+                    (payload.get("name"), payload.get("role"), payload.get("specialty"), image, payload.get("status"), tid),
                 )
                 conn.commit()
 
@@ -842,6 +1191,40 @@ class DirnexDatabase:
             meta = self.TRASH_TABLES.get(r["source_table"])
             r["typeLabel"] = meta[0] if meta else r["source_table"]
         return rows
+
+    def _decrypt_quote_dict(self, row):
+        data = dict(row)
+        wrapped = data.get("dek_wrapped")
+        data.pop("dek_wrapped", None)
+        if not wrapped or not str(wrapped).startswith("dek:v1."):
+            return data
+        try:
+            dek = unwrap_dek(wrapped)
+            for field in ("client", "contact_ref", "budget", "message"):
+                if is_encrypted_value(data.get(field)):
+                    data[field] = decrypt_field(dek, data[field])
+        except Exception:
+            for field in ("client", "contact_ref", "budget", "message"):
+                if is_encrypted_value(data.get(field)):
+                    data[field] = "[chiffré]"
+        return data
+
+    def _decrypt_reply_dict(self, row):
+        data = dict(row)
+        wrapped = data.get("dek_wrapped")
+        data.pop("dek_wrapped", None)
+        if not wrapped or not str(wrapped).startswith("dek:v1."):
+            return data
+        try:
+            dek = unwrap_dek(wrapped)
+            for field in ("subject", "body"):
+                if is_encrypted_value(data.get(field)):
+                    data[field] = decrypt_field(dek, data[field])
+        except Exception:
+            for field in ("subject", "body"):
+                if is_encrypted_value(data.get(field)):
+                    data[field] = "[chiffré]"
+        return data
 
     def delete_row(self, table, row_id):
         if table not in self.ALLOWED_DELETES:
@@ -933,7 +1316,16 @@ authenticate_user = _db.authenticate_user
 create_session = _db.create_session
 get_session = _db.get_session
 delete_session = _db.delete_session
+login_lock_status = _db.login_lock_status
+record_login_failure = _db.record_login_failure
+clear_login_failures = _db.clear_login_failures
 change_own_password = _db.change_own_password
+create_review_code = _db.create_review_code
+list_review_codes = _db.list_review_codes
+revoke_review_code = _db.revoke_review_code
+validate_review_code = _db.validate_review_code
+submit_review = _db.submit_review
+set_review_code_presentation = _db.set_review_code_presentation
 update_cms_page = _db.update_cms_page
 add_cms_block = _db.add_cms_block
 delete_cms_block = _db.delete_cms_block

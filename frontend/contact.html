@@ -15,6 +15,17 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#d4af37">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="canonical" href="https://dirnex.co/contact">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DIRNEX">
+  <meta property="og:title" content="Contact & Demande de devis | DIRNEX">
+  <meta property="og:description" content="Contactez DIRNEX pour un devis, un projet de construction, une rénovation ou des services techniques en RDC.">
+  <meta property="og:url" content="https://dirnex.co/contact">
+  <meta property="og:image" content="https://dirnex.co/assets/images/6.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"GeneralContractor","name":"DIRNEX","url":"https://dirnex.co/contact","telephone":"+243904856530","description":"Contact et demande de devis DIRNEX à Lubumbashi, RDC.","address":{"@type":"PostalAddress","addressLocality":"Lubumbashi","addressCountry":"CD"},"areaServed":"Lubumbashi, République Démocratique du Congo"}
+  </script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Aller au contenu principal</a>
@@ -90,8 +101,8 @@
         <div class="contact-form-panel">
           <h2 data-cms="contact.formHeading">Formulaire selon votre besoin</h2>
           <div class="filter-bar" id="contactModeSwitch" role="tablist" aria-label="Type de demande" style="margin-bottom:18px;">
-            <button type="button" class="filter-btn active" data-form-mode="devis" aria-selected="true">Demande de devis</button>
-            <button type="button" class="filter-btn" data-form-mode="message" aria-selected="false">Message simple</button>
+            <button type="button" class="filter-btn active" data-form-mode="devis" role="tab" aria-selected="true" aria-controls="contactForm">Demande de devis</button>
+            <button type="button" class="filter-btn" data-form-mode="message" role="tab" aria-selected="false" aria-controls="contactForm">Message simple</button>
           </div>
 
           <form id="contactForm" action="/api/quotes" method="POST" novalidate>
@@ -142,6 +153,18 @@
               <textarea id="message" name="message" rows="3" style="width:100%;min-height:110px;resize:none;overflow-y:hidden;" placeholder="Décrivez votre projet, la localisation et les délais souhaités..." required></textarea>
             </div>
 
+            <div id="quoteMotion" class="quote-motion" hidden aria-live="polite">
+              <div class="quote-envelope"><i class="fa-solid fa-envelope"></i></div>
+              <div class="quote-trail"></div>
+              <div class="quote-check"><i class="fa-solid fa-check"></i></div>
+              <div class="quote-steps" id="quoteSteps">
+                <span class="quote-step" data-step="receive">Réception</span>
+                <span class="quote-step" data-step="verify">Vérification</span>
+                <span class="quote-step" data-step="transmit">Transmission</span>
+              </div>
+              <div class="quote-status" id="quoteStatus">Réception de votre demande…</div>
+            </div>
+
             <div id="form-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
             <button id="submitBtn" class="btn btn-primary" type="submit">Envoyer la demande de devis</button>
           </form>
@@ -189,7 +212,7 @@
     <div style="text-align:center;padding-bottom:14px;"><a href="admin.html" class="footer-admin-link">Connexion</a></div>
   </footer>
 
-  <script src="js/api-client.js"></script>
+  <script src="js/api-client.js?v=2"></script>
   <script>
     (function () {
       const form = document.getElementById("contactForm");
@@ -200,6 +223,9 @@
       const messageEl = document.getElementById("message");
       const messageLabel = document.getElementById("messageLabel");
       const modeButtons = document.querySelectorAll("[data-form-mode]");
+      const quoteMotion = document.getElementById("quoteMotion");
+      const quoteStatus = document.getElementById("quoteStatus");
+      const quoteStepEls = document.querySelectorAll("#quoteSteps .quote-step");
       if (!form || !feedback || !submitBtn) return;
 
       // Auto-expand textarea height as text grows
@@ -263,6 +289,46 @@
         feedback.hidden = false;
       }
 
+      function wait(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+      }
+
+      function setQuoteStep(activeStep, doneSteps) {
+        if (!quoteStepEls.length) return;
+        quoteStepEls.forEach(function (el) {
+          var key = el.getAttribute("data-step");
+          el.classList.toggle("active", key === activeStep);
+          el.classList.toggle("done", doneSteps.indexOf(key) !== -1);
+        });
+      }
+
+      function resetQuoteMotion() {
+        if (!quoteMotion) return;
+        quoteMotion.hidden = true;
+        quoteMotion.classList.remove("sending", "sent", "error");
+        setQuoteStep("receive", []);
+        if (quoteStatus) quoteStatus.textContent = "Réception de votre demande…";
+      }
+
+      function startQuoteMotion(mode) {
+        if (!quoteMotion) return;
+        quoteMotion.hidden = false;
+        quoteMotion.classList.remove("sending", "sent", "error");
+        setQuoteStep("receive", []);
+        if (quoteStatus) {
+          quoteStatus.textContent = mode === "message"
+            ? "Réception de votre message…"
+            : "Réception de votre demande de devis…";
+        }
+      }
+
+      function failQuoteMotion() {
+        if (!quoteMotion) return;
+        quoteMotion.classList.add("error");
+        setQuoteStep("receive", []);
+        if (quoteStatus) quoteStatus.textContent = "La transmission a échoué. Veuillez réessayer.";
+      }
+
       form.addEventListener("submit", async function (e) {
         e.preventDefault();
         feedback.hidden = true;
@@ -289,9 +355,16 @@
         }
 
         submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
         const spinner = document.createElement("span");
         spinner.className = "loading";
         submitBtn.appendChild(spinner);
+
+        startQuoteMotion(mode);
+        setQuoteStep("verify", ["receive"]);
+        if (quoteStatus) {
+          quoteStatus.textContent = mode === "message" ? "Vérification du message…" : "Vérification de la demande…";
+        }
 
         try {
           await window.DirnexApi.createQuote({
@@ -303,6 +376,16 @@
             budget: mode === "message" ? "—" : budget,
             message: message
           });
+
+          setQuoteStep("transmit", ["receive", "verify"]);
+          if (quoteStatus) {
+            quoteStatus.textContent = mode === "message" ? "Message transmis. Merci !" : "Demande transmise. Merci !";
+          }
+          if (quoteMotion) {
+            quoteMotion.classList.add("sent", "sending");
+          }
+          await wait(1150);
+
           showMessage(
             "success",
             mode === "message"
@@ -313,9 +396,13 @@
           if (requestTypeInput) requestTypeInput.value = mode;
           autoResizeTextarea();
         } catch (error) {
+          failQuoteMotion();
+          await wait(650);
           showMessage("error", "Erreur lors de l'enregistrement de la demande.");
         } finally {
+          resetQuoteMotion();
           submitBtn.disabled = false;
+          submitBtn.removeAttribute("aria-busy");
           if (spinner && spinner.parentNode) {
             spinner.parentNode.removeChild(spinner);
           }
@@ -323,7 +410,7 @@
       });
     })();
   </script>
-  <script src="js/index.js"></script>
-  <script src="js/pwa.js"></script>
+  <script src="js/index.js?v=2"></script>
+  <script src="js/pwa.js?v=2"></script>
 </body>
 </html>

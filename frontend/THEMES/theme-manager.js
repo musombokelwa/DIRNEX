@@ -115,15 +115,15 @@
 
     return (
       '<div class="' + cls + '" role="group" aria-label="Sélecteur de thème">' +
-        '<button type="button" class="' + btnCls + '" data-theme-option="light" aria-pressed="false" title="Mode clair">' +
+        '<button type="button" class="' + btnCls + '" data-theme-option="light" aria-pressed="false" aria-label="Mode clair" title="Mode clair">' +
           '<i class="fa-solid fa-sun" aria-hidden="true"></i>' +
           (compact ? "" : "<span>Clair</span>") +
         "</button>" +
-        '<button type="button" class="' + btnCls + '" data-theme-option="dark" aria-pressed="false" title="Mode sombre">' +
+        '<button type="button" class="' + btnCls + '" data-theme-option="dark" aria-pressed="false" aria-label="Mode sombre" title="Mode sombre">' +
           '<i class="fa-solid fa-moon" aria-hidden="true"></i>' +
           (compact ? "" : "<span>Sombre</span>") +
         "</button>" +
-        '<button type="button" class="' + btnCls + '" data-theme-option="auto" aria-pressed="false" title="Mode automatique (système)">' +
+        '<button type="button" class="' + btnCls + '" data-theme-option="auto" aria-pressed="false" aria-label="Mode automatique" title="Mode automatique (système)">' +
           '<i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>' +
           (compact ? "" : "<span>Auto</span>") +
         "</button>" +

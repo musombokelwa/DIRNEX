@@ -1,1 +1,3 @@
-# DIRNEX uses Python standard library modules only (no external pip packages required).
+# DIRNEX backend dependencies
+cryptography>=42,<47
+segno>=1.5,<2

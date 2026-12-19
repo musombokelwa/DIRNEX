@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS quotes (
   date TEXT NOT NULL,
   status TEXT NOT NULL,
   budget TEXT NOT NULL,
-  message TEXT NOT NULL
+  message TEXT NOT NULL,
+  dek_wrapped TEXT
 );
 
 CREATE TABLE IF NOT EXISTS team (
@@ -87,6 +88,7 @@ CREATE TABLE IF NOT EXISTS team (
   name TEXT NOT NULL,
   role TEXT NOT NULL,
   specialty TEXT NOT NULL,
+  image TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL
 );
 
@@ -116,6 +118,33 @@ CREATE TABLE IF NOT EXISTS sessions (
   role TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  username TEXT PRIMARY KEY,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS review_codes (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  client_label TEXT NOT NULL DEFAULT '',
+  max_uses INTEGER NOT NULL DEFAULT 1,
+  uses INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'Actif',
+  review_url TEXT NOT NULL DEFAULT '',
+  qr_svg TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  created_ts INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS review_attempts (
+  code TEXT PRIMARY KEY,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -161,5 +190,6 @@ CREATE TABLE IF NOT EXISTS quote_replies (
   subject TEXT NOT NULL,
   body TEXT NOT NULL,
   mail_status TEXT NOT NULL,
-  sent_at TEXT NOT NULL
+  sent_at TEXT NOT NULL,
+  dek_wrapped TEXT
 );

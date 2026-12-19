@@ -9,12 +9,17 @@ import os
 import re
 import secrets
 import sys
+import threading
+import time
 from urllib.parse import unquote, urlparse
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(BACKEND_DIR)
 FRONTEND_DIR = os.path.join(ROOT_DIR, "frontend")
-UPLOADS_DIR = os.path.join(FRONTEND_DIR, "assets", "images", "uploads")
+DEFAULT_UPLOADS_DIR = os.path.join(FRONTEND_DIR, "assets", "images", "uploads")
+UPLOADS_DIR = os.path.abspath(os.environ.get("DIRNEX_UPLOAD_DIR") or DEFAULT_UPLOADS_DIR)
+UPLOADS_PREFIX = "/assets/images/uploads/"
+SITE_URL = (os.environ.get("SITE_URL") or os.environ.get("PUBLIC_SITE_URL") or "https://dirnex.co").rstrip("/")
 sys.path.insert(0, ROOT_DIR)
 sys.path.insert(0, BACKEND_DIR)
 
@@ -27,6 +32,16 @@ ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 COMPRESSIBLE_EXT = {".html", ".css", ".js", ".json", ".svg", ".webmanifest", ".xml", ".txt"}
 IMAGE_CACHE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".ico", ".svg"}
 ASSET_CACHE_EXT = {".css", ".js", ".webmanifest"}
+
+_RATE_BUCKETS = {}
+_RATE_LOCK = threading.Lock()
+RATE_LIMITS = {
+    "/api/login": (10, 60),
+    "/api/quotes": (8, 60),
+    "/api/visit": (30, 60),
+    "/api/review/validate": (12, 60),
+    "/api/review/submit": (6, 60),
+}
 
 
 class FastThreadingHTTPServer(ThreadingHTTPServer):
@@ -64,7 +79,6 @@ class DirnexHandler(SimpleHTTPRequestHandler):
         if cors_cfg == "*":
             if req_origin:
                 self.send_header("Access-Control-Allow-Origin", req_origin)
-                self.send_header("Access-Control-Allow-Credentials", "true")
                 self.send_header("Vary", "Origin")
             else:
                 self.send_header("Access-Control-Allow-Origin", "*")
@@ -144,6 +158,15 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             req_path = "/index.html"
 
         fs_path = self.translate_path(req_path)
+        if UPLOADS_DIR != os.path.abspath(DEFAULT_UPLOADS_DIR) and req_path.startswith(UPLOADS_PREFIX):
+            rel = unquote(req_path[len(UPLOADS_PREFIX):])
+            fs_path = os.path.normpath(os.path.join(UPLOADS_DIR, rel))
+            root = os.path.abspath(UPLOADS_DIR)
+            try:
+                if os.path.commonpath([root, os.path.abspath(fs_path)]) != root:
+                    return self.send_error(404, "File not found")
+            except ValueError:
+                return self.send_error(404, "File not found")
         if not os.path.isfile(fs_path) and not os.path.isdir(fs_path) and "." not in os.path.basename(req_path):
             clean_html = req_path.rstrip("/") + ".html"
             candidate_html = self.translate_path(clean_html)
@@ -217,6 +240,38 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             return None
         return session
 
+    def _require_role(self, session, roles):
+        if session and session.get("role") in roles:
+            return True
+        self._send_json(403, {"error": "Droits insuffisants pour cette action."})
+        return False
+
+    def _client_ip(self):
+        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return forwarded or (self.client_address[0] if self.client_address else "unknown")
+
+    def _rate_limit(self, bucket, limit, window):
+        now = time.time()
+        key = f"{bucket}:{self._client_ip()}"
+        with _RATE_LOCK:
+            hits = [ts for ts in _RATE_BUCKETS.get(key, []) if now - ts < window]
+            if len(hits) >= limit:
+                _RATE_BUCKETS[key] = hits
+                retry_after = int(window - (now - hits[0])) + 1
+                return False, retry_after
+            hits.append(now)
+            _RATE_BUCKETS[key] = hits
+            return True, 0
+
+    def _check_public_rate_limit(self, path):
+        rule = RATE_LIMITS.get(path)
+        if not rule:
+            return True
+        ok, retry_after = self._rate_limit(path, rule[0], rule[1])
+        if not ok:
+            self._send_json(429, {"error": "Trop de requêtes. Réessayez plus tard.", "retryAfter": retry_after})
+        return ok
+
     def _save_uploaded_image(self, filename, data_url):
         os.makedirs(UPLOADS_DIR, exist_ok=True)
         match = re.match(r"^data:image/(jpeg|jpg|png|webp|gif);base64,(.+)$", data_url or "", re.IGNORECASE | re.DOTALL)
@@ -233,6 +288,32 @@ class DirnexHandler(SimpleHTTPRequestHandler):
         with open(dest, "wb") as f:
             f.write(raw_bytes)
         return f"assets/images/uploads/{safe_name}"
+
+    @staticmethod
+    def _review_url(code):
+        return f"{SITE_URL}/review.html?code={code}"
+
+    @staticmethod
+    def _qr_svg(text):
+        try:
+            import segno
+        except Exception:
+            vendor_dir = os.path.join(BACKEND_DIR, "vendor")
+            if os.path.isdir(vendor_dir) and vendor_dir not in sys.path:
+                sys.path.insert(0, vendor_dir)
+            try:
+                import segno
+            except Exception:
+                return ""
+        try:
+            qr = segno.make(text, error="m")
+            return qr.svg_inline(scale=4, border=2, dark="#0f172a", light="#ffffff")
+        except Exception:
+            try:
+                qr = segno.make(text, error="m")
+                return qr.svg_inline(scale=4, border=2)
+            except Exception:
+                return ""
 
     def _cookie_flags(self):
         proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
@@ -268,10 +349,20 @@ class DirnexHandler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             data = self._read_json()
+            if not self._check_public_rate_limit(path):
+                return
             if path == "/api/login":
-                user = db.authenticate_user(data.get("username", ""), data.get("password", ""))
+                username = str(data.get("username", "") or "")
+                lock_status = db.login_lock_status(username)
+                if lock_status["locked"]:
+                    return self._send_json(429, {"error": "Compte temporairement bloqué après trop d'essais.", "retryAfter": lock_status["retry_after"]})
+                user = db.authenticate_user(username, data.get("password", ""))
                 if not user:
+                    status = db.record_login_failure(username)
+                    if status["locked"]:
+                        return self._send_json(429, {"error": "Compte bloqué 1 heure après 5 échecs.", "retryAfter": status["retry_after"]})
                     return self._send_json(401, {"error": "Identifiant ou mot de passe invalide."})
+                db.clear_login_failures(username)
                 token = db.create_session(user)
                 cookie_hdr = f"{SESSION_COOKIE}={token}{self._cookie_flags()}"
                 return self._send_json(200, {"user": user, "token": token}, extra_headers=[("Set-Cookie", cookie_hdr)])
@@ -290,8 +381,21 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                 analytics = db.record_visit(data.get("visitorId", ""), data.get("page", "/"))
                 return self._send_json(201, {"ok": True, "total": analytics["total"], "today": analytics["today"]})
 
+            if path == "/api/review/validate":
+                result = db.validate_review_code(data.get("code"))
+                status = 200 if result.get("ok") else (429 if result.get("locked") else 400)
+                return self._send_json(status, result)
+
+            if path == "/api/review/submit":
+                result = db.submit_review(data)
+                if result.get("ok"):
+                    return self._send_json(201, result)
+                status = 429 if result.get("locked") else 400
+                return self._send_json(status, result)
+
             # All other POST routes require an active admin session
-            if not self._require_admin():
+            admin_session = self._require_admin()
+            if not admin_session:
                 return
 
             if path == "/api/gallery":
@@ -308,6 +412,15 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                     raise ValueError("Fournissez une URL d'image ou un fichier à importer.")
                 return self._send_json(201, {"added": {"file": added_file, "label": label}, "data": db.get_admin_data()})
 
+            if path == "/api/review-codes":
+                item = db.create_review_code(data)
+                review_url = self._review_url(item["code"])
+                qr_svg = self._qr_svg(review_url)
+                db.set_review_code_presentation(item["id"], review_url, qr_svg)
+                item["reviewUrl"] = review_url
+                item["qrSvg"] = qr_svg
+                return self._send_json(201, {"item": item, "data": db.get_admin_data()})
+
             creators = {
                 "/api/services": db.create_service,
                 "/api/realisations": db.create_realisation,
@@ -317,10 +430,14 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                 "/api/users": db.create_user,
             }
             if path in creators:
+                if path == "/api/users" and not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 new_id = creators[path](data)
                 return self._send_json(201, {"id": new_id, "data": db.get_admin_data()})
 
             if path == "/api/reset":
+                if not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 db.init_db(force_seed=True)
                 return self._send_json(200, {"data": db.get_admin_data()})
 
@@ -349,7 +466,6 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             if len(parts) == 4 and parts[0] == "api" and parts[1] == "trash" and parts[3] == "restore":
                 db.restore_from_trash(parts[2])
                 return self._send_json(200, {"data": db.get_admin_data()})
-
             return self._send_json(404, {"error": "Route API inconnue"})
         except ValueError as exc:
             return self._send_json(400, {"error": str(exc)})
@@ -357,7 +473,8 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             return self._send_json(400, {"error": str(exc)})
 
     def do_PUT(self):
-        if not self._require_admin():
+        admin_session = self._require_admin()
+        if not admin_session:
             return
         path = urlparse(self.path).path
         parts = [unquote(p) for p in path.strip("/").split("/")]
@@ -372,6 +489,8 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                 return self._send_json(200, {"data": db.get_admin_data()})
 
             if path == "/api/settings":
+                if not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 db.update_settings(data)
                 return self._send_json(200, {"data": db.get_admin_data()})
 
@@ -389,6 +508,8 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                 "users": db.update_user,
             }
             if len(parts) == 3 and parts[0] == "api" and parts[1] in updaters:
+                if parts[1] == "users" and not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 updaters[parts[1]](parts[2], data)
                 return self._send_json(200, {"data": db.get_admin_data()})
 
@@ -397,7 +518,8 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             return self._send_json(400, {"error": str(exc)})
 
     def do_PATCH(self):
-        if not self._require_admin():
+        admin_session = self._require_admin()
+        if not admin_session:
             return
         path = urlparse(self.path).path
         parts = [unquote(p) for p in path.strip("/").split("/")]
@@ -417,7 +539,8 @@ class DirnexHandler(SimpleHTTPRequestHandler):
             return self._send_json(400, {"error": str(exc)})
 
     def do_DELETE(self):
-        if not self._require_admin():
+        admin_session = self._require_admin()
+        if not admin_session:
             return
         path = urlparse(self.path).path
         parts = [unquote(p) for p in path.strip("/").split("/")]
@@ -427,15 +550,24 @@ class DirnexHandler(SimpleHTTPRequestHandler):
                 db.delete_gallery_item(data.get("file", ""))
                 return self._send_json(200, {"data": db.get_admin_data()})
             if path == "/api/trash":
+                if not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 db.empty_trash()
                 return self._send_json(200, {"data": db.get_admin_data()})
             if len(parts) == 3 and parts[0] == "api" and parts[1] == "trash":
+                if not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 db.purge_trash_item(parts[2])
                 return self._send_json(200, {"data": db.get_admin_data()})
             if len(parts) == 4 and parts[0] == "api" and parts[1] == "cms":
                 db.delete_cms_block(parts[2], parts[3])
                 return self._send_json(200, {"data": db.get_admin_data()})
+            if len(parts) == 3 and parts[0] == "api" and parts[1] == "review-codes":
+                db.revoke_review_code(parts[2])
+                return self._send_json(200, {"data": db.get_admin_data()})
             if len(parts) == 3 and parts[0] == "api":
+                if parts[1] == "users" and not self._require_role(admin_session, {"Administrateur"}):
+                    return
                 db.delete_row(parts[1], parts[2])
                 return self._send_json(200, {"data": db.get_admin_data()})
             return self._send_json(404, {"error": "Route API inconnue"})

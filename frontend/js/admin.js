@@ -1048,19 +1048,25 @@
       '<div class="form-group"><label for="tName">Nom complet</label><input id="tName" type="text" value="' + esc(editing ? editing.name : "") + '" required placeholder="Nom & Prénom"></div>' +
       '<div class="form-group"><label for="tRole">Poste</label><input id="tRole" type="text" value="' + esc(editing ? editing.role : "") + '" required placeholder="Ex: Ingénieur Structures"></div>' +
       '<div class="form-group" style="grid-column:1 / -1;"><label for="tSpec">Spécialité</label><input id="tSpec" type="text" value="' + esc(editing ? editing.specialty : "") + '" required placeholder="Ex: Béton armé & suivi chantier"></div>' +
+      buildImageField("tImage", "Photo du membre (centrée sur le site)", editing ? editing.image : "", data.gallery || [], "") +
       '<div style="display:flex;gap:10px;"><button type="submit" class="btn btn-primary"><i class="fa-solid ' + (editing ? "fa-floppy-disk" : "fa-user-plus") + '"></i> ' + (editing ? "Mettre à jour" : "Ajouter un membre") + "</button>" +
       (editing ? '<button type="button" class="btn btn-outline" id="cancelEditTeam">Annuler</button>' : "") + "</div></form>" +
-      '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Nom</th><th>Poste</th><th>Spécialité</th><th>Statut</th><th>Action</th></tr></thead><tbody>' +
+      '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Photo</th><th>Nom</th><th>Poste</th><th>Spécialité</th><th>Statut</th><th>Action</th></tr></thead><tbody>' +
       data.team.map(function (m) {
-        return "<tr><td><strong>" + esc(m.name) + "</strong></td><td>" + esc(m.role) + "</td><td>" + esc(m.specialty) + '</td><td><span class="status-badge status-active">' + esc(m.status) + '</span></td><td style="display:flex;gap:6px;"><button type="button" class="btn btn-outline btn-sm" data-edit-team="' + esc(m.id) + '"><i class="fa-solid fa-pen"></i></button><button type="button" class="btn btn-danger btn-sm" data-del-team="' + esc(m.id) + '"><i class="fa-solid fa-trash"></i></button></td></tr>';
+        var photo = m.image
+          ? '<img src="' + esc(m.image) + '" alt="' + esc(m.name) + '" style="width:44px;height:44px;border-radius:50%;object-fit:cover;display:inline-block;">'
+          : '<span style="width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--surface-alt);color:var(--text-muted);"><i class="fa-solid fa-user"></i></span>';
+        return "<tr><td style=\"text-align:center;\">" + photo + "</td><td><strong>" + esc(m.name) + "</strong></td><td>" + esc(m.role) + "</td><td>" + esc(m.specialty) + '</td><td><span class="status-badge status-active">' + esc(m.status) + '</span></td><td style="display:flex;gap:6px;"><button type="button" class="btn btn-outline btn-sm" data-edit-team="' + esc(m.id) + '"><i class="fa-solid fa-pen"></i></button><button type="button" class="btn btn-danger btn-sm" data-del-team="' + esc(m.id) + '"><i class="fa-solid fa-trash"></i></button></td></tr>';
       }).join("") + "</tbody></table></div></div>";
 
+    bindImageFields(root);
     document.getElementById("teamForm").addEventListener("submit", async function (e) {
       e.preventDefault();
       var payload = {
         name: document.getElementById("tName").value.trim(),
         role: document.getElementById("tRole").value.trim(),
-        specialty: document.getElementById("tSpec").value.trim()
+        specialty: document.getElementById("tSpec").value.trim(),
+        image: document.getElementById("tImage").value.trim()
       };
       try {
         if (editing) {
@@ -1089,8 +1095,21 @@
 
   function renderTestimonials(data, root) {
     var editing = editingIds.testimonials ? data.testimonials.find(function (t) { return t.id === editingIds.testimonials; }) : null;
+    var codes = data.reviewCodes || [];
     root.innerHTML =
       '<div class="view-header"><div><h2>Témoignages</h2><p>Avis clients affichés sur la page Actualités.</p></div></div>' +
+      '<div class="admin-card" style="margin-bottom:18px;"><h3 style="margin:0 0 12px;">Codes d\'avis clients</h3>' +
+      '<form id="reviewCodeForm" class="form-grid-2" style="margin-bottom:14px;">' +
+      '<div class="form-group"><label for="rcClient">Client / Projet</label><input id="rcClient" type="text" placeholder="Ex: Villa Golf"></div>' +
+      '<div class="form-group"><label for="rcUses">Utilisations max</label><input id="rcUses" type="number" min="1" max="20" value="1" title="Le code devient inutilisable après le premier avis déposé"></div>' +
+      '<div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-qrcode"></i> Générer un code + QR</button></div>' +
+      '</form>' +
+      (codes.length ? '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Code</th><th>Client</th><th>QR / Lien</th><th>Utilisé</th><th>Statut</th><th>Actions</th></tr></thead><tbody>' +
+        codes.map(function (r) {
+          var qr = r.qrSvg ? '<div class="review-qr">' + r.qrSvg + '</div>' : '<span style="font-size:.8rem;color:var(--text-muted);">QR indisponible</span>';
+          return '<tr><td><code>' + esc(r.code) + '</code></td><td>' + esc(r.clientLabel || "—") + '</td><td>' + qr + '<div style="margin-top:6px;"><a class="btn btn-outline btn-sm" href="' + esc(r.reviewUrl || "#") + '" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> Ouvrir</a></div></td><td>' + esc(r.uses + "/" + r.maxUses) + '</td><td><span class="status-badge ' + (r.status === "Actif" ? "status-new" : (r.status === "Utilisé" ? "status-done" : "status-error")) + '">' + esc(r.status) + '</span></td><td><button type="button" class="btn btn-danger btn-sm" data-revoke-review="' + esc(r.id) + '" ' + (r.status !== "Actif" ? "disabled" : "") + '><i class="fa-solid fa-ban"></i></button></td></tr>';
+        }).join("") + '</tbody></table></div>' : '<p style="color:var(--text-muted);margin:0;">Aucun code généré pour le moment.</p>') +
+      '</div>' +
       '<div class="admin-card"><form id="testForm" class="form-grid-2" style="margin-bottom:18px;">' +
       '<div class="form-group"><label for="tsAuthor">Client</label><input id="tsAuthor" type="text" value="' + esc(editing ? editing.author : "") + '" required placeholder="Nom du client"></div>' +
       '<div class="form-group"><label for="tsComp">Projet / Entreprise</label><input id="tsComp" type="text" value="' + esc(editing ? editing.company : "") + '" required placeholder="Ex: Villa Golf"></div>' +
@@ -1101,6 +1120,23 @@
       data.testimonials.map(function (t) {
         return "<tr><td><strong>" + esc(t.author) + "</strong></td><td>" + esc(t.company) + "</td><td>" + esc(t.quote) + '</td><td><span class="status-badge ' + (t.published ? "status-new" : "status-error") + '">' + (t.published ? "Publié" : "Masqué") + '</span></td><td style="display:flex;gap:6px;"><button type="button" class="btn btn-outline btn-sm" data-edit-test="' + esc(t.id) + '"><i class="fa-solid fa-pen"></i></button><button type="button" class="btn btn-outline btn-sm" data-toggle-test="' + esc(t.id) + '">' + (t.published ? "Masquer" : "Publier") + '</button><button type="button" class="btn btn-danger btn-sm" data-del-test="' + esc(t.id) + '"><i class="fa-solid fa-trash"></i></button></td></tr>';
       }).join("") + "</tbody></table></div></div>";
+
+    document.getElementById("reviewCodeForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      try {
+        await window.DirnexApi.createReviewCode({
+          clientLabel: document.getElementById("rcClient").value.trim(),
+          maxUses: Number(document.getElementById("rcUses").value || 1)
+        });
+        showToast("Code d'avis généré");
+        renderCurrentView();
+      } catch (err) { handleApiError(err); }
+    });
+    root.querySelectorAll("[data-revoke-review]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        try { await window.DirnexApi.revokeReviewCode(btn.getAttribute("data-revoke-review")); renderCurrentView(); } catch (err) { handleApiError(err); }
+      });
+    });
 
     document.getElementById("testForm").addEventListener("submit", async function (e) {
       e.preventDefault();
